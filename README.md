@@ -1,6 +1,6 @@
 # Argent plugins
 
-This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code and Codex. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which both tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
+This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code and Codex. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which both tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent). The skills are copied from the argent repository with each release, so change them there.
 
 ## Install
 
@@ -31,22 +31,16 @@ Or, after adding the marketplace, install Argent from `/plugins` in Codex. Codex
 
 The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with hooks, and plugins that start a local MCP server are limited to approved partners.
 
-## Layout
+## Privacy
 
-| Path                                        | What it is                                                                                                              |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `plugins/argent/`                           | The plugin: the folder submitted to Anthropic's directory, and the only folder users get                                |
-| `plugins/argent/.claude-plugin/plugin.json` | The Claude Code manifest                                                                                                |
-| `plugins/argent/.codex-plugin/plugin.json`  | The Codex manifest, including its listing details under `interface`                                                     |
-| `plugins/argent/.mcp.json`                  | Argent's MCP server, `argent mcp`, for both tools                                                                       |
-| `plugins/argent/skills/`                    | Argent's skills, copied from the argent repository by the sync workflow. Don't edit here                                |
-| `plugins/argent/hooks/`                     | The check at session start of `argent` and of its version: `hooks.json` starts it in Claude Code, `codex.json` in Codex |
-| `plugins/argent/assets/icon.png`            | The plugin's icon, for both tools                                                                                       |
-| `.claude-plugin/marketplace.json`           | Makes this repository a Claude Code marketplace named `swmansion`, listing the plugin                                   |
-| `.agents/plugins/marketplace.json`          | Makes this repository a Codex marketplace named `swmansion`, listing the plugin                                         |
-| `scripts/sync-skills.mjs`                   | Copies the skills from an Argent release and sets the plugin version                                                    |
-| `test/`                                     | Tests for the hook and the sync script                                                                                  |
+The plugin itself sends nothing. Argent collects usage telemetry by default; turn it off with `argent telemetry disable`. See the [Privacy Notice](https://github.com/software-mansion/argent/blob/main/Telemetry.md).
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+The plugin is released under the [Apache License 2.0](LICENSE). Argent, which the plugin starts, has its [own license](https://github.com/software-mansion/argent/blob/main/LICENSE.txt): Apache-2.0 for its source code, with proprietary binaries.
+
+## Argent is created by Software Mansion
+
+Since 2012 [Software Mansion](https://swmansion.com) is a software agency with experience in building web and mobile apps. We are Core React Native Contributors and experts in dealing with all kinds of React Native issues. We can help you build your next dream product – [Hire us](https://swmansion.com/contact/projects?utm_source=argent&utm_medium=readme).
+
+[![swm](https://logo.swmansion.com/logo?color=white&variant=desktop&width=150&tag=argent-github "Software Mansion")](https://swmansion.com)
