@@ -64,16 +64,6 @@ The sync depends on two pieces of setup:
 - **The plugin-sync GitHub App.** The argent repository starts the sync with a token from an org-owned GitHub App that is installed on this repository only, with the **Actions: write** permission. Its client ID is the `CLAUDE_PLUGIN_SYNC_CLIENT_ID` variable in the argent repository, and its private key the `CLAUDE_PLUGIN_SYNC_PRIVATE_KEY` secret.
 - **Pushing to `main`.** `sync.yml` pushes straight to `main` with `GITHUB_TOKEN`, so any branch protection on `main` must still allow that push.
 
-## Anthropic directory submission
+## License
 
-Submitted from [claude.ai/directory/manage](https://claude.ai/directory/manage) with repository `software-mansion/argent-plugins`, plugin path `plugins/argent`, and branch `main`. The repository and folder can't be changed after submitting.
-
-Expect the directory to hold versions for a reviewer: the MCP server is the `argent` command installed on the user's machine rather than a file in the plugin, and the hook is a Node.js script, which the validator doesn't read through. A hold isn't a rejection, but a person reads the version before it goes live.
-
-## Developing
-
-- `npm test` runs the tests.
-- `npm run validate` runs the directory's checks with Claude Code.
-- `claude --plugin-dir plugins/argent` loads your working copy into Claude Code for one session.
-- `codex plugin marketplace add .` adds your working copy as a Codex marketplace, and `codex plugin add argent@swmansion` installs from it. Codex installs a copy, so run `codex plugin remove argent@swmansion` and add it again after a change.
-- To try skills from a local argent checkout before they're released, run `npm run sync -- --source ../argent --version <that checkout's version>`, then undo it with `git checkout plugins/argent && git clean -fd plugins/argent`.
+Apache License 2.0. See [LICENSE](LICENSE).
