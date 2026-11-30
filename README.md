@@ -33,7 +33,7 @@ The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with ho
 
 ### Cursor
 
-The plugin isn't in the Cursor Marketplace yet, so for now you install it by hand:
+The plugin isn't in the Cursor Marketplace yet, so for now you can install it manually:
 
 1. Clone this repository and copy the plugin into Cursor's folder for local plugins:
 
