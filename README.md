@@ -4,7 +4,7 @@ This repository holds the plugin that brings [Argent](https://argent.swmansion.c
 
 ## Install
 
-Argent itself has to be installed too: `npm install -g @swmansion/argent`.
+Argent itself has to be installed too: `npx @swmansion/argent init`.
 
 ### Claude Code
 
