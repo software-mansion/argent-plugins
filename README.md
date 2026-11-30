@@ -47,23 +47,6 @@ The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with ho
 | `scripts/sync-skills.mjs`                   | Copies the skills from an Argent release and sets the plugin version                                                    |
 | `test/`                                     | Tests for the hook and the sync script                                                                                  |
 
-## Releases
-
-The plugin follows Argent's stable releases, and nobody releases it by hand:
-
-1. Once a stable release is on npm, the argent repository's [`sync-claude-plugin.yml`](https://github.com/software-mansion/argent/blob/main/.github/workflows/sync-claude-plugin.yml) starts [`sync.yml`](.github/workflows/sync.yml) here with the version, and waits for it.
-2. `sync.yml` copies `packages/skills/skills` from tag `v<version>` of the argent repository, sets `version` in each tool's manifest, runs the tests and validation, and pushes the result to `main`.
-3. Anthropic's directory follows `main`. It scans the new commit and publishes it as the plugin's new version. Codex installs from its own copy of this repository, which `codex plugin marketplace upgrade` refreshes.
-
-A failed sync also fails the run in the argent repository. To retry, or to re-sync or roll back to a given release, run **Sync with Argent** from this repository's Actions tab with that version.
-
-Skill changes belong in the argent repository: CI fails when `plugins/argent/skills` differs from the release that the manifests name, or when the manifests name different versions. Everything else in `plugins/argent/`, such as the manifests, the hook and the README, is edited here. Claude Code only updates an installed plugin when its version changes, and Codex keeps installed plugins by version too, so those edits reach users with the next Argent release.
-
-The sync depends on two pieces of setup:
-
-- **The plugin-sync GitHub App.** The argent repository starts the sync with a token from an org-owned GitHub App that is installed on this repository only, with the **Actions: write** permission. Its client ID is the `CLAUDE_PLUGIN_SYNC_CLIENT_ID` variable in the argent repository, and its private key the `CLAUDE_PLUGIN_SYNC_PRIVATE_KEY` secret.
-- **Pushing to `main`.** `sync.yml` pushes straight to `main` with `GITHUB_TOKEN`, so any branch protection on `main` must still allow that push.
-
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
