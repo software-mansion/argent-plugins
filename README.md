@@ -1,14 +1,12 @@
 # Argent plugins
 
-This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code and Codex. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which both tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
+This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code and Codex. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which both tools install from. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
 
 ## Install
 
 Argent itself has to be installed too: `npm install -g @swmansion/argent`.
 
 ### Claude Code
-
-From Anthropic's plugin directory: find Argent under **Customize > Plugins** on claude.ai, or run `/plugin directory` in Claude Code.
 
 From this repository, which is also a plugin marketplace named `swmansion`:
 
@@ -29,8 +27,6 @@ codex plugin add argent@swmansion
 
 Or, after adding the marketplace, install Argent from `/plugins` in Codex. Codex runs the plugin's session-start check only after you trust it in `/hooks`.
 
-The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with hooks, and plugins that start a local MCP server are limited to approved partners.
-
 ## Contributing
 
 | Path                                               | What it is                                                             |
@@ -44,7 +40,7 @@ The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with ho
 | `scripts/sync-skills.mjs`                          | Copies the skills from an Argent release and sets the plugin's version |
 | `test/`                                            | Tests for the hook and the sync script                                 |
 
-Don't edit the skills here. They're copied from [`packages/skills/skills`](https://github.com/software-mansion/argent/tree/main/packages/skills/skills) in the argent repository with each release, and CI fails when they differ from the release that the plugin's version names. Change them in the argent repository instead.
+Don't edit the skills here. They're copied from [`packages/skills/skills`](https://github.com/software-mansion/argent/tree/main/packages/skills/skills) in the argent repository with each release. Change them in the argent repository instead.
 
 ## Privacy
 
