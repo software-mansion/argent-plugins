@@ -30,6 +30,7 @@
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://argent.swmansion.com",
+    "supportURL": "https://github.com/software-mansion/argent/issues",
     "privacyPolicyURL": "https://github.com/software-mansion/argent/blob/main/Telemetry.md",
     "defaultPrompt": [
       "What can Argent do?",
