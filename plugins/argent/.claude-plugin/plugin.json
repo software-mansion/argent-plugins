@@ -11,6 +11,9 @@
   "repository": "https://github.com/software-mansion/argent-plugins",
   "license": "Apache-2.0",
   "icon": "./assets/icon.png",
+  "documentationUrl": "https://docs.swmansion.com/argent/",
+  "supportUrl": "https://github.com/software-mansion/argent/issues",
+  "privacyPolicyUrl": "https://github.com/software-mansion/argent/blob/main/Telemetry.md",
   "keywords": [
     "ios",
     "android",
