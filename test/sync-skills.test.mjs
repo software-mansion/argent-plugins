@@ -18,7 +18,11 @@ const SCRIPT = fileURLToPath(new URL("../scripts/sync-skills.mjs", import.meta.u
 const REAL_PLUGIN = fileURLToPath(new URL("../plugins/argent/", import.meta.url));
 
 // The manifest of each tool the plugin supports. The sync sets the version in all of them.
-const MANIFESTS = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"];
+const MANIFESTS = [
+  ".claude-plugin/plugin.json",
+  ".codex-plugin/plugin.json",
+  ".cursor-plugin/plugin.json",
+];
 
 // Formatted like the real manifests, so a test can tell a rewrite of the
 // version value from a rewrite of the whole file.

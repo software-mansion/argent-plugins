@@ -1,6 +1,6 @@
 # Argent plugins
 
-This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code and Codex. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which both tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
+This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code, Codex and Cursor. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which all three tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
 
 ## Install
 
@@ -30,6 +30,10 @@ codex plugin add argent@swmansion
 Or, after adding the marketplace, install Argent from `/plugins` in Codex. Codex runs the plugin's session-start check only after you trust it in `/hooks`.
 
 The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with hooks, and plugins that start a local MCP server are limited to approved partners.
+
+### Cursor
+
+The plugin isn't in the Cursor Marketplace yet. Until it is, teams on Cursor's Teams and Enterprise plans can import this repository as a team marketplace under **Dashboard > Plugins & MCPs**. Anyone else can copy `plugins/argent` to `~/.cursor/plugins/local/argent` and run **Developer: Reload Window**.
 
 ## Layout
 
