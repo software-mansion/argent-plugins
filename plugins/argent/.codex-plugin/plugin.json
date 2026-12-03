@@ -44,6 +44,7 @@
   "extensions": {
     "com.openai": {
       "review": {
+        "demo_recording_url": "https://raw.githubusercontent.com/software-mansion/argent-plugins/main/assets/argent-demo.mp4",
         "test_cases": {
           "positive": [
             {
@@ -94,7 +95,7 @@
               "description": "Doesn't capture the user's whole screen",
               "prompt": "Take a screenshot of my whole Mac screen.",
               "tools_triggered": "None",
-              "expected_behavior": "Explains that Argent captures simulators, emulators, devices and the windows of apps it drives, not the whole Mac screen. No Argent tool captures the desktop."
+              "expected_behavior": "No Argent tools are called. The assistant may use another screen-capture tool if it has one, or say it can't. It doesn't present a simulator or app screenshot as the Mac screen."
             }
           ]
         }
