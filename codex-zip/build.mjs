@@ -10,22 +10,25 @@
 //   - server/: @swmansion/argent at that version, installed from npm with its
 //     dependencies, without the optional ones and without the files that never
 //     run on a Mac. npm installs native addons for one kind of Mac, so the build
-//     installs it once more for the other kind and merges the two builds of each
-//     addon into one that runs on Apple Silicon and Intel Macs;
+//     installs it once more with an Intel Node.js under Rosetta and merges the
+//     two builds of each addon into one that runs on Apple Silicon and Intel Macs;
 //   - scripts/launch-mcp.sh, a copy of codex-zip/launch-mcp.sh, which starts the
 //     server with the Node.js that comes with Codex, and an .mcp.json that runs it.
 //
 // It then checks the package against the directory's upload limits.
 // codex-zip/smoke-test.mjs checks that the server starts from the finished ZIP.
 //
-// It runs only on a Mac, which has the lipo tool that merges the builds.
+// It runs only on an Apple Silicon Mac with Rosetta, which runs the Intel
+// Node.js, and with the lipo tool, which merges the builds.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -40,6 +43,7 @@ import {
   LAUNCHER_SOURCE,
   LIMITS,
   MAC_ARCHS,
+  NODE_DIST,
   NPM_FLAGS,
   OS_JUNK,
   PACKAGE,
@@ -56,10 +60,16 @@ import { readJson, run } from "./utils.mjs";
  *   `version` defaults to the version in plugins/argent/.codex-plugin/plugin.json,
  *   and `out` to dist/ in this repository.
  */
-export function buildCodexZip({ version, out } = {}) {
-  const otherArch = MAC_ARCHS.find((arch) => arch.node !== process.arch);
-  if (process.platform !== "darwin" || !otherArch) {
-    throw new Error("Run this on a Mac: it merges the builds of native addons with lipo.");
+export async function buildCodexZip({ version, out } = {}) {
+  if (process.platform !== "darwin" || process.arch !== "arm64") {
+    throw new Error(
+      "Run this on an Apple Silicon Mac: it installs the Intel build of the server under Rosetta."
+    );
+  }
+  if (spawnSync("arch", ["-x86_64", "/usr/bin/true"]).status !== 0) {
+    throw new Error(
+      "Rosetta isn't installed. Install it with: softwareupdate --install-rosetta --agree-to-license"
+    );
   }
 
   const source = readJson(join(PLUGIN, ".codex-plugin", "plugin.json"));
@@ -71,7 +81,7 @@ export function buildCodexZip({ version, out } = {}) {
   const outDir = resolve(out ?? join(REPO, "dist"));
   const stage = join(outDir, "codex-plugin");
   const zip = join(outDir, `argent-codex-${version}-darwin.zip`);
-  const other = join(outDir, `server-${otherArch.node}`);
+  const other = join(outDir, "server-x64");
   rmSync(stage, { recursive: true, force: true });
   rmSync(other, { recursive: true, force: true });
   rmSync(zip, { force: true });
@@ -102,11 +112,9 @@ export function buildCodexZip({ version, out } = {}) {
   const installed = readJson(join(stage, CLI, "..", "..", "package.json")).version;
   if (installed !== version)
     throw new Error(`npm installed ${PACKAGE}@${installed}, not ${version}.`);
-  console.log(`Installing it again with native addons for ${otherArch.node} Macs...`);
-  installServer(other, version, {
-    lockfile: join(server, "package-lock.json"),
-    arch: otherArch.node,
-  });
+  const intel = await intelNode(outDir);
+  console.log(`Installing it again for Intel Macs, with Intel Node.js ${process.version}...`);
+  installServer(other, version, { lockfile: join(server, "package-lock.json"), nodeBin: intel });
 
   console.log(`Removed ${prune(server)} files that don't run on a Mac.`);
   const merged = makeUniversal(server, other);
@@ -191,23 +199,69 @@ function countFiles(dir) {
 
 /**
  * Installs Argent at `version` into `dir` with npm. With `lockfile`, installs
- * exactly the versions it lists, with native addons for the `arch` CPU.
+ * exactly the versions it lists, with the npm and Node.js in `nodeBin`.
  * @param {string} dir
  * @param {string} version
- * @param {{ lockfile?: string, arch?: string }} [options]
+ * @param {{ lockfile?: string, nodeBin?: string }} [options]
  */
-function installServer(dir, version, { lockfile, arch } = {}) {
+function installServer(dir, version, { lockfile, nodeBin } = {}) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ private: true, dependencies: { [PACKAGE]: version } }, null, 2) + "\n"
   );
-  if (!lockfile) return run("npm", ["install", ...NPM_FLAGS], { cwd: dir });
+  if (!lockfile || !nodeBin) return run("npm", ["install", ...NPM_FLAGS], { cwd: dir });
   cpSync(lockfile, join(dir, "package-lock.json"));
-  // prebuild-install, which downloads most prebuilt addons, reads npm_config_arch.
-  // The webtransport transport's install script reads BUILDARCH.
-  const env = { ...process.env, npm_config_arch: arch, BUILDARCH: arch };
-  run("npm", ["ci", ...NPM_FLAGS], { cwd: dir, env });
+  // Install scripts run on the first node on PATH. A script that picks a prebuilt
+  // addon loads it to check it, so it has to run on the Mac the addon is for:
+  // under Apple Silicon Node.js, tree-sitter's check of its Intel addon fails, and
+  // compiling it instead fails against Node.js 24's headers.
+  const env = { ...process.env, PATH: `${nodeBin}:${process.env.PATH}` };
+  run(join(nodeBin, "npm"), ["ci", ...NPM_FLAGS], { cwd: dir, env });
+}
+
+/**
+ * The bin folder of the Intel build of the Node.js that runs this script, from
+ * nodejs.org and checked against its SHA-256 sum. It stays in `outDir` for the
+ * next build.
+ * @param {string} outDir
+ */
+async function intelNode(outDir) {
+  const name = `node-${process.version}-darwin-x64`;
+  const bin = join(outDir, name, "bin");
+  if (existsSync(join(bin, "node"))) return bin;
+
+  console.log(`Downloading ${name} from nodejs.org...`);
+  const base = `${NODE_DIST}/${process.version}`;
+  const sums = (await download(`${base}/SHASUMS256.txt`)).toString("utf8");
+  const expected = sums
+    .split("\n")
+    .find((line) => line.endsWith(`  ${name}.tar.gz`))
+    ?.split(" ")[0];
+  if (!expected) throw new Error(`${base}/SHASUMS256.txt has no ${name}.tar.gz.`);
+  const archive = await download(`${base}/${name}.tar.gz`);
+  if (createHash("sha256").update(archive).digest("hex") !== expected) {
+    throw new Error(`${name}.tar.gz doesn't match its SHA-256 sum.`);
+  }
+
+  // Unpacked next to its final place and then moved, so an interrupted build
+  // doesn't leave half a Node.js for the next one.
+  const temp = mkdtempSync(join(outDir, `.${name}-`));
+  try {
+    writeFileSync(join(temp, `${name}.tar.gz`), archive);
+    run("tar", ["-xzf", `${name}.tar.gz`], { cwd: temp });
+    renameSync(join(temp, name), join(outDir, name));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+  return bin;
+}
+
+/** @param {string} url */
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status} ${response.statusText}`);
+  return Buffer.from(await response.arrayBuffer());
 }
 
 /**

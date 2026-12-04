@@ -6,8 +6,9 @@ run-name: Codex ZIP for Argent ${{ inputs.version || 'at the plugin version' }}
 # and saves it as an artifact of the run. Download it from the run's page and
 # upload it to the directory by hand.
 #
-# It runs on macOS because the build merges the Apple Silicon and Intel builds
-# of native addons with lipo.
+# It runs on an Apple Silicon runner (macos-latest) because the build installs
+# the Intel build of the server with an Intel Node.js under Rosetta, and merges
+# the Apple Silicon and Intel builds of native addons with lipo.
 
 on:
   workflow_dispatch:

@@ -57,6 +57,9 @@ export const MAC_ARCHS = [
   { node: "x64", macho: "x86_64" },
 ];
 
+// Where the build downloads the Intel Node.js that installs the server for Intel Macs.
+export const NODE_DIST = "https://nodejs.org/dist";
+
 // The npm flags of both installs. Leaves out the optional dependencies, electron
 // and node-pty: only Argent Lens uses them, behind a flag that is off by default,
 // and Electron alone would take most of the 100 MB limit.
