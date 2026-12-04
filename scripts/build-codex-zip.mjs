@@ -15,8 +15,8 @@
 //     never run on a Mac. npm installs native addons for one kind of Mac, so the
 //     script installs it once more for the other kind and merges the two builds
 //     of each addon into one that runs on Apple Silicon and Intel Macs;
-//   - scripts/launch-mcp, which starts the server with the Node.js that comes with
-//     Codex, and an .mcp.json that runs it.
+//   - helpers/launch-mcp.sh, which starts the server with the Node.js that comes
+//     with Codex, and an .mcp.json that runs it.
 //
 // It then checks the package against the directory's upload limits, unpacks the
 // ZIP, and starts the server from it with no Node.js on PATH to list its tools.
@@ -61,24 +61,13 @@ const PLUGIN_FILES = [".codex-plugin", "skills", "assets", "LICENSE"];
 
 const SERVER = "server";
 const CLI = `${SERVER}/node_modules/${PACKAGE}/dist/cli.js`;
-const LAUNCHER = "scripts/launch-mcp";
+// Copied into the ZIP at the same path.
+const LAUNCHER = "helpers/launch-mcp.sh";
 
 // The Node.js that the Codex app keeps for itself, relative to the home folder.
-// Starting the server with it spares the user a Node.js install. Callstack's
-// mobile-dev plugin, which is in the directory, starts its server the same way.
+// Starting the server with it spares the user a Node.js install. The launcher
+// runs the same path, and the smoke test checks that it still does.
 const CODEX_NODE = ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node";
-
-const LAUNCHER_SCRIPT = `#!/bin/sh
-# Starts Argent's MCP server with the Node.js that comes with the Codex app, so
-# the user needs no Node.js of their own. Without it, as in the Codex CLI, it
-# uses the node on PATH.
-set -eu
-codex_node="$HOME/${CODEX_NODE}"
-if [ -x "$codex_node" ]; then
-  exec "$codex_node" "$@"
-fi
-exec node "$@"
-`;
 
 // Codex passes a stdio MCP server only HOME, PATH and a few other basic variables
 // (DEFAULT_ENV_VARS in codex-rs/rmcp-client). These are the others that Argent
@@ -470,6 +459,14 @@ async function smokeTest(zip) {
     mkdirSync(argentHome, { mode: 0o700 });
 
     const server = readJson(join(plugin, ".mcp.json")).mcpServers.argent;
+    // CODEX_NODE decides whether the test puts a node on PATH, so it has to be
+    // the path the launcher runs.
+    if (!readFileSync(join(plugin, LAUNCHER), "utf8").includes(`"$HOME/${CODEX_NODE}"`)) {
+      throw new Error(
+        `${LAUNCHER} no longer runs ~/${CODEX_NODE}. ` +
+          "Update CODEX_NODE in scripts/build-codex-zip.mjs to the path it runs."
+      );
+    }
     // Without the Codex app on this machine, the launcher falls back to the node
     // on PATH, so put this one there.
     const codexNode = join(homedir(), CODEX_NODE);
@@ -580,7 +577,9 @@ async function main() {
   );
   writeFileSync(join(stage, ".mcp.json"), JSON.stringify(mcpConfig(), null, 2) + "\n");
   mkdirSync(join(stage, dirname(LAUNCHER)), { recursive: true });
-  writeFileSync(join(stage, LAUNCHER), LAUNCHER_SCRIPT);
+  cpSync(join(REPO, LAUNCHER), join(stage, LAUNCHER));
+  // A checkout without file modes, such as a ZIP download of this repository,
+  // loses the executable bit.
   chmodSync(join(stage, LAUNCHER), 0o755);
 
   // The lockfile of this install stays in the ZIP, as the list of every package
