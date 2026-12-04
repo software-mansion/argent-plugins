@@ -2,8 +2,9 @@
 # Starts Argent's MCP server with the Node.js that comes with the Codex app.
 # Without it, as in the Codex CLI, it uses the node on PATH.
 #
-# scripts/build-codex-zip.mjs copies this file into the Codex ZIP at the same
-# path, and the ZIP's .mcp.json runs it with the server's cli.js and arguments.
+# codex-zip/build.mjs copies this file into the Codex ZIP as
+# scripts/launch-mcp.sh, and the ZIP's .mcp.json runs it with the server's cli.js
+# and arguments.
 set -eu
 
 codex_node="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"

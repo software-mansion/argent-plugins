@@ -1,13 +1,13 @@
 /**
- * Checks which installed files scripts/build-codex-zip.mjs leaves out of the
- * Codex ZIP. Building the ZIP itself needs npm and a Mac, so CI doesn't run it.
+ * Checks which installed files codex-zip/build.mjs leaves out of the Codex ZIP.
+ * Building the ZIP itself needs npm and a Mac, so CI doesn't run it.
  *
  * Run: node --test test/build-codex-zip.test.mjs
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isUnused } from "../scripts/build-codex-zip.mjs";
+import { isUnused } from "../codex-zip/build.mjs";
 
 test("files that never load on a Mac are left out", () => {
   for (const [path, isDirectory] of [
