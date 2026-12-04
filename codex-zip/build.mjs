@@ -5,13 +5,14 @@
 // desktop-only plugin, and asks that the package include the server and its
 // dependencies. The ZIP holds:
 //
-//   - .codex-plugin/, skills/, assets/ and LICENSE from plugins/argent, with the
-//     manifest at the version being built;
-//   - server/: @swmansion/argent at that version, installed from npm with its
-//     dependencies, without the optional ones and without the files that never
-//     run on a Mac. npm installs native addons for one kind of Mac, so the build
-//     installs it once more with an Intel Node.js under Rosetta and merges the
-//     two builds of each addon into one that runs on Apple Silicon and Intel Macs;
+//   - .codex-plugin/, skills/, assets/ and LICENSE from plugins/argent;
+//   - server/: @swmansion/argent at the manifest's version, the release the
+//     skills come from (the "Sync with Argent" workflow sets both), installed
+//     from npm with its dependencies, without the optional ones and without the
+//     files that never run on a Mac. npm installs native addons for one kind of
+//     Mac, so the build installs it once more with an Intel Node.js under Rosetta
+//     and merges the two builds of each addon into one that runs on Apple Silicon
+//     and Intel Macs;
 //   - scripts/launch-mcp.sh, a copy of codex-zip/launch-mcp.sh, which starts the
 //     server with the Node.js that comes with Codex, and an .mcp.json that runs it.
 //
@@ -56,11 +57,9 @@ import { readJson, run } from "./utils.mjs";
 
 /**
  * Builds the ZIP and returns its path.
- * @param {{ version?: string, out?: string }} [options]
- *   `version` defaults to the version in plugins/argent/.codex-plugin/plugin.json,
- *   and `out` to dist/ in this repository.
+ * @param {{ out?: string }} [options] `out` defaults to dist/ in this repository.
  */
-export async function buildCodexZip({ version, out } = {}) {
+export async function buildCodexZip({ out } = {}) {
   if (process.platform !== "darwin" || process.arch !== "arm64") {
     throw new Error(
       "Run this on an Apple Silicon Mac: it installs the Intel build of the server under Rosetta."
@@ -72,11 +71,9 @@ export async function buildCodexZip({ version, out } = {}) {
     );
   }
 
-  const source = readJson(join(PLUGIN, ".codex-plugin", "plugin.json"));
-  version ??= source.version;
+  const { version } = readJson(join(PLUGIN, ".codex-plugin", "plugin.json"));
   if (!/^\d+\.\d+\.\d+$/.test(version))
-    throw new Error(`${version} is not a stable X.Y.Z version.`);
-  const manifest = { ...source, version };
+    throw new Error(`The manifest's version, ${version}, is not a stable X.Y.Z version.`);
 
   const outDir = resolve(out ?? join(REPO, "dist"));
   const stage = join(outDir, "codex-plugin");
@@ -93,10 +90,6 @@ export async function buildCodexZip({ version, out } = {}) {
       filter: (path) => !OS_JUNK.has(basename(path)),
     });
   }
-  writeFileSync(
-    join(stage, ".codex-plugin", "plugin.json"),
-    JSON.stringify(manifest, null, 2) + "\n"
-  );
   writeFileSync(join(stage, ".mcp.json"), JSON.stringify(mcpConfig(), null, 2) + "\n");
   mkdirSync(join(stage, dirname(LAUNCHER)), { recursive: true });
   cpSync(LAUNCHER_SOURCE, join(stage, LAUNCHER));

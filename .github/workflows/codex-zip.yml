@@ -1,10 +1,12 @@
 name: Codex ZIP
-run-name: Codex ZIP for Argent ${{ inputs.version || 'at the plugin version' }}
 
 # Builds the Codex plugin ZIP for OpenAI's plugin directory with
 # scripts/build-codex-zip.mjs, checks it with scripts/smoke-test-codex-zip.mjs,
 # and saves it as an artifact of the run. Download it from the run's page and
 # upload it to the directory by hand.
+#
+# It bundles the Argent version in the plugin's manifest. To bundle another
+# release, run the "Sync with Argent" workflow first, which also updates the skills.
 #
 # It runs on an Apple Silicon runner (macos-latest) because the build installs
 # the Intel build of the server with an Intel Node.js under Rosetta, and merges
@@ -12,11 +14,6 @@ run-name: Codex ZIP for Argent ${{ inputs.version || 'at the plugin version' }}
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Argent version to bundle, 0.36.0 or later. Defaults to the plugin's version."
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -37,9 +34,7 @@ jobs:
           node-version: "24"
 
       - name: Build the ZIP
-        env:
-          VERSION: ${{ inputs.version }}
-        run: npm run zip:codex -- ${VERSION:+--version "$VERSION"}
+        run: npm run zip:codex
 
       # The runner has no Codex app, so the server starts with the runner's
       # Node.js, which the plugin's launcher falls back to.
