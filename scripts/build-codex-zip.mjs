@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the Codex plugin as a ZIP for OpenAI's plugin directory, with Argent's
-// MCP server inside it: dist/argent-codex-<version>-darwin-arm64.zip.
+// MCP server inside it: dist/argent-codex-<version>-darwin.zip.
 //
 // The directory takes a plugin with a local (stdio) MCP server only as a
 // desktop-only plugin, and asks that the package include the server and its
@@ -12,15 +12,17 @@
 //     `hooks` removed from the manifest;
 //   - server/: @swmansion/argent at the plugin's version, installed from npm with
 //     its dependencies, without the optional ones and without the files that
-//     never run on an Apple Silicon Mac;
+//     never run on a Mac. npm installs native addons for one kind of Mac, so the
+//     script installs it once more for the other kind and merges the two builds
+//     of each addon into one that runs on Apple Silicon and Intel Macs;
 //   - scripts/launch-mcp, which starts the server with the Node.js that comes with
 //     Codex, and an .mcp.json that runs it.
 //
 // It then checks the package against the directory's upload limits, unpacks the
 // ZIP, and starts the server from it with no Node.js on PATH to list its tools.
 //
-// Run it on an Apple Silicon Mac: npm installs native addons for the machine it
-// runs on.
+// Run it on a Mac, which has the lipo tool that merges the builds. The smoke test
+// runs the build for the Mac it runs on.
 //
 //   node scripts/build-codex-zip.mjs [--version <X.Y.Z>] [--out <dir>] [--skip-smoke-test]
 //
@@ -31,11 +33,11 @@ import {
   chmodSync,
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -112,6 +114,17 @@ const LIMITS = {
 
 const SMOKE_TEST_TIMEOUT_MS = 120_000;
 
+// The two kinds of Mac, as Node.js and as Mach-O files name their CPU architectures.
+const MAC_ARCHS = [
+  { node: "arm64", macho: "arm64" },
+  { node: "x64", macho: "x86_64" },
+];
+
+// The npm flags of both installs. Leaves out the optional dependencies, electron
+// and node-pty: only Argent Lens uses them, behind a flag that is off by default,
+// and Electron alone would take most of the 100 MB limit.
+const NPM_FLAGS = ["--omit=optional", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"];
+
 // Files an operating system leaves behind.
 const OS_JUNK = new Set([".DS_Store", "Thumbs.db", "desktop.ini", "__MACOSX"]);
 
@@ -156,7 +169,7 @@ export function mcpConfig() {
 
 /**
  * Whether the server can do without a path under server/, "/"-separated: a file
- * or folder that no code loads on an Apple Silicon Mac. Type declarations and
+ * or folder that no code loads on a Mac. Type declarations and
  * source maps alone are a third of the files, which keeps the package under the
  * 5,000-entry limit.
  * @param {string} path
@@ -171,7 +184,7 @@ export function isUnused(path, isDirectory) {
   if (name === ".bin" && parent.endsWith("node_modules")) return true;
   // Native addons that packages ship prebuilt for each platform, like
   // prebuilds/darwin-arm64 or prebuilds/linux-x64.
-  if (parent.endsWith("/prebuilds")) return !(name.startsWith("darwin") && name.includes("arm64"));
+  if (parent.endsWith("/prebuilds")) return !name.startsWith("darwin");
   // Argent's own helpers for Windows and Linux hosts.
   if (parent === `node_modules/${PACKAGE}/bin`) return /^(win32|linux)(-|$)/.test(name);
   return false;
@@ -220,6 +233,83 @@ function prune(root, dir = root) {
 function countFiles(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory())
     .length;
+}
+
+/**
+ * Installs Argent at `version` into `dir` with npm. With `lockfile`, installs
+ * exactly the versions it lists, with native addons for the `arch` CPU.
+ * @param {string} dir
+ * @param {string} version
+ * @param {{ lockfile?: string, arch?: string }} [options]
+ */
+function installServer(dir, version, { lockfile, arch } = {}) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ private: true, dependencies: { [PACKAGE]: version } }, null, 2) + "\n"
+  );
+  if (!lockfile) return run("npm", ["install", ...NPM_FLAGS], { cwd: dir });
+  cpSync(lockfile, join(dir, "package-lock.json"));
+  // prebuild-install, which downloads most prebuilt addons, reads npm_config_arch.
+  // The webtransport transport's install script reads BUILDARCH.
+  const env = { ...process.env, npm_config_arch: arch, BUILDARCH: arch };
+  run("npm", ["ci", ...NPM_FLAGS], { cwd: dir, env });
+}
+
+/**
+ * The CPU architectures of a Mach-O file, or null for any other file.
+ * @param {string} file
+ */
+function machOArchs(file) {
+  const result = spawnSync("lipo", ["-archs", file], { encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim().split(/\s+/) : null;
+}
+
+/**
+ * Makes every native file under `server` run on both kinds of Mac. A file built
+ * for one kind is merged with its counterpart in `other`, the same install made
+ * for the other kind. A file in a prebuilds/darwin-<arch> folder stays as it is
+ * when a sibling folder has the other kind's build: the package loads the one
+ * that matches the Mac.
+ * @param {string} server
+ * @param {string} other
+ * @returns {string[]} The merged files.
+ */
+function makeUniversal(server, other) {
+  const merged = [];
+  const problems = [];
+  for (const { path } of listFiles(server)) {
+    const file = join(server, path);
+    if (!/\.(node|dylib)$/.test(path) && (statSync(file).mode & 0o111) === 0) continue;
+    const archs = machOArchs(file);
+    if (!archs) continue;
+    const missing = MAC_ARCHS.filter((arch) => !archs.includes(arch.macho));
+    if (missing.length === 0) continue;
+
+    const prebuilds = path.match(/^(.*\/prebuilds)\/[^/]+\//);
+    if (prebuilds) {
+      const siblings = readdirSync(join(server, prebuilds[1]));
+      const covered = missing.every((arch) =>
+        siblings.some((name) => name.startsWith("darwin") && name.includes(arch.node))
+      );
+      if (covered) continue;
+    }
+
+    const counterpart = join(other, path);
+    const theirs = existsSync(counterpart) ? machOArchs(counterpart) : null;
+    if (!theirs || !missing.every((arch) => theirs.includes(arch.macho))) {
+      problems.push(`${path} (${archs.join(", ")})`);
+      continue;
+    }
+    const universal = `${file}.universal`;
+    run("lipo", ["-create", file, counterpart, "-output", universal]);
+    renameSync(universal, file);
+    merged.push(path);
+  }
+  if (problems.length > 0) {
+    throw new Error(`These files run on only one kind of Mac:\n  ${problems.join("\n  ")}`);
+  }
+  return merged;
 }
 
 /**
@@ -458,10 +548,9 @@ async function main() {
     throw new Error(`${error.message}\n${USAGE}`);
   }
 
-  if (process.platform !== "darwin" || process.arch !== "arm64") {
-    throw new Error(
-      "Run this on an Apple Silicon Mac: npm installs native addons for this machine."
-    );
+  const otherArch = MAC_ARCHS.find((arch) => arch.node !== process.arch);
+  if (process.platform !== "darwin" || !otherArch) {
+    throw new Error("Run this on a Mac: it merges the builds of native addons with lipo.");
   }
 
   const source = readJson(join(PLUGIN, ".codex-plugin", "plugin.json"));
@@ -472,8 +561,10 @@ async function main() {
 
   const out = resolve(options.out ?? join(REPO, "dist"));
   const stage = join(out, "codex-plugin");
-  const zip = join(out, `argent-codex-${version}-darwin-arm64.zip`);
+  const zip = join(out, `argent-codex-${version}-darwin.zip`);
+  const other = join(out, `server-${otherArch.node}`);
   rmSync(stage, { recursive: true, force: true });
+  rmSync(other, { recursive: true, force: true });
   rmSync(zip, { force: true });
   mkdirSync(stage, { recursive: true });
 
@@ -492,33 +583,28 @@ async function main() {
   writeFileSync(join(stage, LAUNCHER), LAUNCHER_SCRIPT);
   chmodSync(join(stage, LAUNCHER), 0o755);
 
-  // Leaves out the optional dependencies, electron and node-pty: only Argent Lens
-  // uses them, behind a flag that is off by default, and Electron alone would
-  // take most of the 100 MB limit.
+  // The lockfile of this install stays in the ZIP, as the list of every package
+  // version the plugin runs.
   console.log(`Installing ${PACKAGE}@${version} from npm...`);
   const server = join(stage, SERVER);
-  mkdirSync(server);
-  writeFileSync(
-    join(server, "package.json"),
-    JSON.stringify({ private: true, dependencies: { [PACKAGE]: version } }, null, 2) + "\n"
-  );
-  run(
-    "npm",
-    [
-      "install",
-      "--omit=optional",
-      "--omit=dev",
-      "--no-package-lock",
-      "--no-audit",
-      "--no-fund",
-      "--loglevel=error",
-    ],
-    { cwd: server }
-  );
+  installServer(server, version);
   const installed = readJson(join(stage, CLI, "..", "..", "package.json")).version;
   if (installed !== version)
     throw new Error(`npm installed ${PACKAGE}@${installed}, not ${version}.`);
-  console.log(`Removed ${prune(server)} files that don't run on an Apple Silicon Mac.`);
+  console.log(`Installing it again with native addons for ${otherArch.node} Macs...`);
+  installServer(other, version, {
+    lockfile: join(server, "package-lock.json"),
+    arch: otherArch.node,
+  });
+
+  console.log(`Removed ${prune(server)} files that don't run on a Mac.`);
+  const merged = makeUniversal(server, other);
+  rmSync(other, { recursive: true, force: true });
+  console.log(
+    merged.length === 0
+      ? "Every native file already runs on both kinds of Mac."
+      : `Made universal for both kinds of Mac: ${merged.join(", ")}.`
+  );
 
   run("zip", ["-q", "-r", "-D", "-X", zip, "."], { cwd: stage });
   checkLimits(stage, zip);
