@@ -1,10 +1,9 @@
 /**
- * Pins the plugin's SessionStart hook (plugins/argent/hooks): that hooks.json (Claude
- * Code) and codex.json (Codex) still start check-argent.mjs, and that the script
- * stays silent when `argent` is on PATH at the plugin's version, tells the agent
- * how to install it when it isn't on PATH, and how to update Argent or the plugin
- * when the versions differ. The script is run for real against a PATH this test
- * controls.
+ * Pins the plugin's SessionStart hook for Claude Code (plugins/argent/hooks): that
+ * hooks.json still starts check-argent.mjs, and that the script stays silent when
+ * `argent` is on PATH at the plugin's version, tells the agent how to install it
+ * when it isn't on PATH, and how to update Argent or the plugin when the versions
+ * differ. The script is run for real against a PATH this test controls.
  *
  * Run: node --test test/check-argent.test.mjs
  */
@@ -36,15 +35,14 @@ const isWindows = process.platform === "win32";
  * Runs the hook with PATH set to `pathDirs` alone. node itself is spawned by its
  * absolute path, so the PATH under test decides only whether `argent` is found.
  * @param {string[]} pathDirs
- * @param {string[]} [args] what the hooks file passes after the script
  * @param {string} [script] the hook to run, by default the plugin's own
  */
-function runHook(pathDirs, args = [], script = HOOK_SCRIPT) {
+function runHook(pathDirs, script = HOOK_SCRIPT) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH")
   );
   env.PATH = pathDirs.join(isWindows ? ";" : ":");
-  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
+  return spawnSync(process.execPath, [script], { encoding: "utf8", env });
 }
 
 /**
@@ -77,24 +75,21 @@ function writeFakeArgent(dir, { executable = true, version, exitCode = 0 } = {})
 }
 
 /**
- * A copy of the hook in a plugin folder of its own, whose Claude Code and Codex
- * manifests name the given versions, so a test can pick the plugin's version.
- * Returns the copied script.
+ * A copy of the hook in a plugin folder of its own, whose manifest names
+ * `version`, so a test can pick the plugin's version. Returns the copied script.
  * @param {import("node:test").TestContext} t
- * @param {{ claude: string, codex?: string }} versions
+ * @param {string} version
  */
-function pluginCopy(t, { claude, codex = claude }) {
+function pluginCopy(t, version) {
   const root = tempDir(t);
   mkdirSync(join(root, "hooks"));
   const script = join(root, "hooks", "check-argent.mjs");
   copyFileSync(HOOK_SCRIPT, script);
-  for (const [folder, version] of [
-    [".claude-plugin", claude],
-    [".codex-plugin", codex],
-  ]) {
-    mkdirSync(join(root, folder));
-    writeFileSync(join(root, folder, "plugin.json"), JSON.stringify({ name: "argent", version }));
-  }
+  mkdirSync(join(root, ".claude-plugin"));
+  writeFileSync(
+    join(root, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "argent", version })
+  );
   return script;
 }
 
@@ -104,12 +99,11 @@ function pluginCopy(t, { claude, codex = claude }) {
  * @param {import("node:test").TestContext} t
  * @param {string} pluginVersion
  * @param {string} argentVersion
- * @param {string[]} [args]
  */
-function runWithVersions(t, pluginVersion, argentVersion, args = []) {
+function runWithVersions(t, pluginVersion, argentVersion) {
   const bin = tempDir(t);
   writeFakeArgent(bin, { version: argentVersion });
-  return runHook([bin], args, pluginCopy(t, { claude: pluginVersion }));
+  return runHook([bin], pluginCopy(t, pluginVersion));
 }
 
 test("hooks.json starts check-argent.mjs with node on every SessionStart", () => {
@@ -126,22 +120,6 @@ test("hooks.json starts check-argent.mjs with node on every SessionStart", () =>
     },
   ]);
   assert.ok(existsSync(HOOK_SCRIPT), `${HOOK_SCRIPT} is missing`);
-});
-
-test("codex.json starts check-argent.mjs for Codex on every SessionStart", () => {
-  const manifest = JSON.parse(
-    readFileSync(join(PLUGIN_ROOT, ".codex-plugin", "plugin.json"), "utf8")
-  );
-  // Pointing Codex at its own file also stops it reading hooks.json, which it would
-  // run without `args`.
-  assert.equal(manifest.hooks, "./hooks/codex.json");
-  const config = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "codex.json"), "utf8"));
-  const groups = config.hooks.SessionStart;
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].matcher, undefined);
-  assert.deepEqual(groups[0].hooks, [
-    { type: "command", command: 'node "${PLUGIN_ROOT}/hooks/check-argent.mjs" codex' },
-  ]);
 });
 
 test("prints nothing when argent on PATH is at the plugin's version", (t) => {
@@ -203,26 +181,6 @@ test("a prerelease counts as the release it leads up to", (t) => {
   assert.match(runWithVersions(t, "0.37.0", "0.36.0-next.3").stdout, /the older Argent/);
 });
 
-test("names Codex's update steps when Codex runs the hook", (t) => {
-  const older = runWithVersions(t, "0.35.0", "0.34.0", ["codex"]);
-  assert.match(older.stdout, /The Argent plugin for Codex has the skills/);
-  assert.match(older.stdout, /the user has to restart Codex before the new tools appear/);
-  assert.doesNotMatch(older.stdout, /Claude|\/mcp/);
-
-  const newer = runWithVersions(t, "0.35.0", "0.36.0", ["codex"]);
-  assert.match(newer.stdout, /`codex plugin marketplace upgrade`, then `codex plugin add`/);
-  assert.match(newer.stdout, /after the user restarts Codex/);
-  assert.doesNotMatch(newer.stdout, /Claude|\/plugin |\/reload-plugins/);
-});
-
-test("compares against the manifest of the tool that runs the hook", (t) => {
-  const bin = tempDir(t);
-  writeFakeArgent(bin, { version: "0.35.0" });
-  const script = pluginCopy(t, { claude: "0.35.0", codex: "0.34.0" });
-  assert.equal(runHook([bin], [], script).stdout, "");
-  assert.match(runHook([bin], ["codex"], script).stdout, /the newer Argent 0\.35\.0/);
-});
-
 test("tells Claude to offer the install when argent is missing", (t) => {
   const result = runHook([tempDir(t)]);
   assert.equal(result.status, 0, result.stderr);
@@ -234,16 +192,6 @@ test("tells Claude to offer the install when argent is missing", (t) => {
   assert.match(result.stdout, /Reconnect for plugin:argent:argent in \/mcp/);
   assert.ok(result.stdout.includes(`The Node.js on PATH is ${process.version}.`), result.stdout);
   assert.match(result.stdout, /npm view @swmansion\/argent engines\.node/);
-});
-
-test("names Codex and its restart when Codex runs the hook", (t) => {
-  const result = runHook([tempDir(t)], ["codex"]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /The Argent plugin for Codex is enabled/);
-  assert.match(result.stdout, /MCP server \(argent\) could not start/);
-  assert.match(result.stdout, /the user has to restart Codex before Argent's tools appear/);
-  assert.match(result.stdout, /Don't suggest `argent init` for Codex/);
-  assert.doesNotMatch(result.stdout, /Claude|\/mcp/);
 });
 
 test("an empty PATH counts as argent missing", () => {
