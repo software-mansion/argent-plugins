@@ -21,11 +21,10 @@
   ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
-  "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Argent",
     "shortDescription": "Control simulators and devices",
-    "longDescription": "Argent gives Codex direct control of iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV), Electron/Chromium apps and native Mac apps. Codex can tap, swipe and type, record and replay e2e tests, diff screenshots against a baseline, read logs and network traffic, and profile with Hermes, React DevTools, Xcode Instruments and Perfetto. The plugin starts the argent command, so install Argent first with npm install -g @swmansion/argent.",
+    "longDescription": "Argent gives Codex direct control of iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV), Electron/Chromium apps and native Mac apps. Codex can tap, swipe and type, record and replay e2e tests, diff screenshots against a baseline, read logs and network traffic, and profile with Hermes, React DevTools, Xcode Instruments and Perfetto. The plugin includes Argent and runs it with the Node.js that comes with Codex.",
     "developerName": "Software Mansion",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],

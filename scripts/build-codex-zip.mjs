@@ -4,12 +4,10 @@
 //
 // The directory takes a plugin with a local (stdio) MCP server only as a
 // desktop-only plugin, and asks that the package include the server and its
-// dependencies. It also refuses lifecycle hooks. plugins/argent runs a global
-// `argent` instead and checks it with a SessionStart hook, so this script builds
-// a separate package from it:
+// dependencies. The ZIP holds:
 //
-//   - .codex-plugin/, skills/, assets/ and LICENSE from plugins/argent, with
-//     `hooks` removed from the manifest;
+//   - .codex-plugin/, skills/, assets/ and LICENSE from plugins/argent, with the
+//     manifest at the version being built;
 //   - server/: @swmansion/argent at the plugin's version, installed from npm with
 //     its dependencies, without the optional ones and without the files that
 //     never run on a Mac. npm installs native addons for one kind of Mac, so the
@@ -54,9 +52,9 @@ const REPO = fileURLToPath(new URL("..", import.meta.url));
 const PLUGIN = join(REPO, "plugins", "argent");
 const PACKAGE = "@swmansion/argent";
 
-// What the ZIP takes from plugins/argent. The rest stays out: hooks/, which the
-// directory refuses; .claude-plugin/ and README.md, which are for Claude Code;
-// and .mcp.json, which this script replaces.
+// What the ZIP takes from plugins/argent. The rest is for Claude Code:
+// .claude-plugin/, hooks/, README.md, and .mcp.json, which runs a global
+// `argent` and which this script replaces.
 const PLUGIN_FILES = [".codex-plugin", "skills", "assets", "LICENSE"];
 
 const SERVER = "server";
@@ -86,13 +84,6 @@ const ENV_VARS = [
   "DO_NOT_TRACK",
 ];
 
-// The sentence in the listing that tells users to install Argent with npm, and
-// what replaces it in this package.
-const INSTALL_SENTENCE =
-  "The plugin starts the argent command, so install Argent first with npm install -g @swmansion/argent.";
-const BUNDLED_SENTENCE =
-  "The plugin includes Argent and runs it with the Node.js that comes with Codex.";
-
 // The directory's upload limits (https://developers.openai.com/plugins/deploy/submission-errors).
 const LIMITS = {
   zipBytes: 100_000_000,
@@ -116,28 +107,6 @@ const NPM_FLAGS = ["--omit=optional", "--omit=dev", "--no-audit", "--no-fund", "
 
 // Files an operating system leaves behind.
 const OS_JUNK = new Set([".DS_Store", "Thumbs.db", "desktop.ini", "__MACOSX"]);
-
-/**
- * The manifest for this package: plugins/argent's Codex manifest at `version`,
- * without `hooks`, and with a listing that no longer asks users to install Argent.
- * @param {Record<string, any>} manifest
- * @param {string} version
- */
-export function codexManifest(manifest, version) {
-  const result = structuredClone(manifest);
-  delete result.hooks;
-  result.version = version;
-  const description = result.interface?.longDescription ?? "";
-  if (!description.includes(INSTALL_SENTENCE)) {
-    throw new Error(
-      `interface.longDescription no longer contains "${INSTALL_SENTENCE}". ` +
-        "Update INSTALL_SENTENCE in scripts/build-codex-zip.mjs, so the listing of the " +
-        "bundled plugin doesn't tell users to install Argent."
-    );
-  }
-  result.interface.longDescription = description.replace(INSTALL_SENTENCE, BUNDLED_SENTENCE);
-  return result;
-}
 
 /** The .mcp.json of this package: Argent's server, started by the launcher. */
 export function mcpConfig() {
@@ -554,7 +523,7 @@ async function main() {
   const version = options.version ?? source.version;
   if (!/^\d+\.\d+\.\d+$/.test(version))
     throw new Error(`${version} is not a stable X.Y.Z version.`);
-  const manifest = codexManifest(source, version);
+  const manifest = { ...source, version };
 
   const out = resolve(options.out ?? join(REPO, "dist"));
   const stage = join(out, "codex-plugin");

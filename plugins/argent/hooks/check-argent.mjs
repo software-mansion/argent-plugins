@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// SessionStart hook of the Argent plugin, wired up in hooks.json for Claude Code
-// and in codex.json for Codex, which passes `codex` as the first argument.
+// SessionStart hook of the Argent plugin for Claude Code, wired up in hooks.json.
 //
 // Installing the plugin doesn't install Argent. The plugin starts its MCP server
 // as `argent mcp` and the skills run `argent` commands, so both need the CLI on
@@ -13,37 +12,18 @@
 // nothing when `argent` is on PATH at the plugin's version, so a working setup
 // costs no context.
 //
-// Claude Code and Codex both add a SessionStart hook's plain stdout to the
-// agent's context. Claude Code runs this file as `node <this file>` rather than
-// through a shell, so it behaves the same on Windows without Git Bash. Codex
-// always runs hooks through a shell and ignores `args`, so codex.json gives the
-// whole command as one string. Either way `process.version` is the Node.js that
+// Claude Code adds a SessionStart hook's plain stdout to the agent's context. It
+// runs this file as `node <this file>` rather than through a shell, so it behaves
+// the same on Windows without Git Bash, and `process.version` is the Node.js that
 // a global `argent` would run on.
 
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-// What differs between the tools that run this hook. Claude Code passes no argument.
-const AGENTS = {
-  "claude-code": {
-    name: "Claude Code",
-    manifest: ".claude-plugin/plugin.json",
-    server: "plugin:argent:argent",
-    afterInstall: "select Reconnect for plugin:argent:argent in /mcp, or restart Claude Code,",
-    updatePlugin:
-      "from the Installed tab of /plugin, or with `claude plugin update` and the plugin's ID from `claude plugin list`, such as `argent@swmansion`. The new version loads after /reload-plugins or in a new session",
-  },
-  "codex": {
-    name: "Codex",
-    manifest: ".codex-plugin/plugin.json",
-    server: "argent",
-    afterInstall: "restart Codex",
-    updatePlugin:
-      "with `codex plugin marketplace upgrade`, then `codex plugin add` with the plugin's ID from `codex plugin list`, such as `argent@swmansion`. The new version loads after the user restarts Codex",
-  },
-};
-const agent = AGENTS[process.argv[2] ?? "claude-code"] ?? AGENTS["claude-code"];
+// What the user does after an install or update of Argent, so that Claude Code
+// starts the new server.
+const RECONNECT = "select Reconnect for plugin:argent:argent in /mcp, or restart Claude Code,";
 
 /**
  * The runnable file that `name` resolves to on PATH, the way a shell would find
@@ -104,10 +84,10 @@ function argentVersion(file) {
   return result.status === 0 ? parseVersion(result.stdout) : null;
 }
 
-/** The version in this plugin's manifest for the running tool, or null. */
+/** The version in this plugin's Claude Code manifest, or null. */
 function pluginVersion() {
   try {
-    const manifest = new URL(`../${agent.manifest}`, import.meta.url);
+    const manifest = new URL("../.claude-plugin/plugin.json", import.meta.url);
     return parseVersion(JSON.parse(readFileSync(manifest, "utf8")).version);
   } catch {
     return null;
@@ -132,13 +112,13 @@ if (!argent) {
   // from npm because a copy here would go stale.
   console.log(
     [
-      `The Argent plugin for ${agent.name} is enabled, but the \`argent\` command is not on PATH. The plugin's Argent MCP server (${agent.server}) could not start, and the \`argent\` commands in the Argent skills will fail.`,
+      "The Argent plugin for Claude Code is enabled, but the `argent` command is not on PATH. The plugin's Argent MCP server (plugin:argent:argent) could not start, and the `argent` commands in the Argent skills will fail.",
       "",
       "If the user asks for something that needs Argent, such as driving an iOS simulator, Android emulator, device, TV, Mac app or Electron app, running e2e tests, comparing screenshots or profiling, tell them Argent isn't installed and offer to install it with `npm install -g @swmansion/argent`. Run the install only after they agree. Otherwise, don't bring it up.",
       "",
-      `The Node.js on PATH is ${process.version}. Before installing, compare it with the Node.js versions Argent supports, from \`npm view @swmansion/argent engines.node\`, and if it's outside that range, ask the user to switch Node.js first. After the install, the user has to ${agent.afterInstall} before Argent's tools appear.`,
+      `The Node.js on PATH is ${process.version}. Before installing, compare it with the Node.js versions Argent supports, from \`npm view @swmansion/argent engines.node\`, and if it's outside that range, ask the user to switch Node.js first. After the install, the user has to ${RECONNECT} before Argent's tools appear.`,
       "",
-      `Don't suggest \`argent init\` for ${agent.name}: this plugin already provides Argent's MCP server and skills.`,
+      "Don't suggest `argent init` for Claude Code: this plugin already provides Argent's MCP server and skills.",
     ].join("\n")
   );
 } else {
@@ -154,17 +134,17 @@ if (!argent) {
     // pinning the plugin's version makes the two match.
     console.log(
       [
-        `The Argent plugin for ${agent.name} has the skills from Argent ${plugin.text}, but the \`argent\` command on PATH is the older Argent ${installed.text}.`,
+        `The Argent plugin for Claude Code has the skills from Argent ${plugin.text}, but the \`argent\` command on PATH is the older Argent ${installed.text}.`,
         "",
-        `The first time you call an Argent tool or run an \`argent\` command in this session, tell the user their Argent is older than the plugin and offer to update it with \`argent update --yes --global --version ${plugin.text}\`, then continue with their request. Run the update only after they agree. If you don't use Argent in this session, don't bring it up. After the update, the user has to ${agent.afterInstall} before the new tools appear.`,
+        `The first time you call an Argent tool or run an \`argent\` command in this session, tell the user their Argent is older than the plugin and offer to update it with \`argent update --yes --global --version ${plugin.text}\`, then continue with their request. Run the update only after they agree. If you don't use Argent in this session, don't bring it up. After the update, the user has to ${RECONNECT} before the new tools appear.`,
       ].join("\n")
     );
   } else if (installed && plugin && difference > 0) {
     console.log(
       [
-        `The Argent plugin for ${agent.name} has the skills from Argent ${plugin.text}, but the \`argent\` command on PATH is the newer Argent ${installed.text}. The skills can leave out newer tools and options, or describe tools as they were in ${plugin.text}. Where a skill and the tool descriptions from Argent's MCP server disagree, follow the server.`,
+        `The Argent plugin for Claude Code has the skills from Argent ${plugin.text}, but the \`argent\` command on PATH is the newer Argent ${installed.text}. The skills can leave out newer tools and options, or describe tools as they were in ${plugin.text}. Where a skill and the tool descriptions from Argent's MCP server disagree, follow the server.`,
         "",
-        `The first time you call an Argent tool or run an \`argent\` command in this session, tell the user the plugin is older than their Argent and offer to update the plugin, then continue with their request. If you don't use Argent in this session, don't bring it up. The user can update the plugin ${agent.updatePlugin}.`,
+        `The first time you call an Argent tool or run an \`argent\` command in this session, tell the user the plugin is older than their Argent and offer to update the plugin, then continue with their request. If you don't use Argent in this session, don't bring it up. The user can update the plugin from the Installed tab of /plugin, or with \`claude plugin update\` and the plugin's ID from \`claude plugin list\`, such as \`argent@swmansion\`. The new version loads after /reload-plugins or in a new session.`,
       ].join("\n")
     );
   }
