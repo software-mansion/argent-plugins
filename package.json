@@ -7,6 +7,7 @@
     "test": "node --test \"test/*.test.mjs\"",
     "validate": "claude plugin validate plugins/argent --strict --profile directory && claude plugin validate . --strict",
     "sync": "node scripts/sync-skills.mjs",
-    "zip:codex": "node scripts/build-codex-zip.mjs"
+    "zip:codex": "node scripts/build-codex-zip.mjs",
+    "smoke-test:codex": "node scripts/smoke-test-codex-zip.mjs"
   }
 }
