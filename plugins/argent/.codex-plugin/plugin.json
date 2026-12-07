@@ -1,6 +1,6 @@
 {
   "name": "argent",
-  "version": "0.37.0",
+  "version": "0.37.2",
   "description": "Control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps from Codex",
   "author": {
     "name": "Software Mansion",
