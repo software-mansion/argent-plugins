@@ -26,8 +26,8 @@ export const CODEX_NODE = ".cache/codex-runtimes/codex-primary-runtime/dependenc
 
 // Codex passes a stdio MCP server only HOME, PATH and a few other basic variables
 // (DEFAULT_ENV_VARS in codex-rs/rmcp-client). These are the others that Argent
-// reads to find the Android SDK and Xcode, plus its home folder and the
-// telemetry opt-out.
+// reads to find the Android SDK and Xcode, plus its home folder and the two
+// telemetry opt-outs.
 export const ENV_VARS = [
   "ANDROID_HOME",
   "ANDROID_SDK_ROOT",
@@ -39,6 +39,7 @@ export const ENV_VARS = [
   "XDG_CONFIG_HOME",
   "ARGENT_HOME_DIR",
   "DO_NOT_TRACK",
+  "ARGENT_TELEMETRY",
 ];
 
 // The directory's upload limits (https://developers.openai.com/plugins/deploy/submission-errors).
