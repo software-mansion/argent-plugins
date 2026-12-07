@@ -70,6 +70,13 @@ export async function buildCodexZip({ out } = {}) {
       "Rosetta isn't installed. Install it with: softwareupdate --install-rosetta --agree-to-license"
     );
   }
+  // Without a working lipo, no file would look native, and the ZIP would keep
+  // addons that run on only one kind of Mac.
+  if (spawnSync("lipo", ["-archs", process.execPath]).status !== 0) {
+    throw new Error(
+      "lipo doesn't work. Install the Xcode Command Line Tools with: xcode-select --install"
+    );
+  }
 
   const { version } = readJson(join(PLUGIN, ".codex-plugin", "plugin.json"));
   if (!/^\d+\.\d+\.\d+$/.test(version))
@@ -281,9 +288,14 @@ function makeUniversal(server, other) {
   const problems = [];
   for (const { path } of listFiles(server)) {
     const file = join(server, path);
-    if (!/\.(node|dylib)$/.test(path) && (statSync(file).mode & 0o111) === 0) continue;
+    const addon = /\.(node|dylib)$/.test(path);
+    if (!addon && (statSync(file).mode & 0o111) === 0) continue;
     const archs = machOArchs(file);
-    if (!archs) continue;
+    if (!archs) {
+      // Other executable files are often scripts.
+      if (addon) throw new Error(`lipo can't read ${path}, a native addon.`);
+      continue;
+    }
     const missing = MAC_ARCHS.filter((arch) => !archs.includes(arch.macho));
     if (missing.length === 0) continue;
 
