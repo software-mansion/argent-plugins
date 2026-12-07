@@ -36,6 +36,16 @@ Don't edit the skills here. They're copied from [`packages/skills/skills`](https
 
 The plugin itself sends nothing. Argent collects usage telemetry by default; turn it off with `argent telemetry disable`. See the [Privacy Notice](https://github.com/software-mansion/argent/blob/main/Telemetry.md).
 
+If the `argent` command isn't installed, create `~/.argent/config.json` with the content below, or add the `telemetry` entry to that file if it exists.
+
+```json
+{
+  "telemetry": {
+    "enabled": false
+  }
+}
+```
+
 ## License
 
 The plugin is released under the [Apache License 2.0](LICENSE). Argent, which the plugin starts, has its [own license](https://github.com/software-mansion/argent/blob/main/LICENSE.txt): Apache-2.0 for its source code, with proprietary binaries.
