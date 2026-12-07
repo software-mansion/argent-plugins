@@ -2,3 +2,5 @@
 .argent/
 node_modules/
 .DS_Store
+# What npm run zip:codex builds.
+dist/
