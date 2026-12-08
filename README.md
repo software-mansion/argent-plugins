@@ -16,7 +16,7 @@ That adds the marketplace and installs the plugin in one step, in Claude Code 2.
 
 ### Cursor
 
-In Cursor the plugin starts Argent with `npx`, so it needs Node.js on PATH but no separate install of Argent. The plugin isn't in the Cursor Marketplace yet, so for now you can install it manually:
+In Cursor the plugin starts Argent with `npx`, so it needs no separate install of Argent, only a supported version of Node.js on PATH. [Installation](https://docs.swmansion.com/argent/docs/fundamentals/installation) lists the Node.js versions. You can install it manually:
 
 1. Clone this repository and copy the plugin into Cursor's folder for local plugins:
 
