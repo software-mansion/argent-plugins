@@ -1,6 +1,6 @@
 {
   "name": "argent",
-  "version": "0.35.0",
+  "version": "0.37.2",
   "description": "Control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps from Codex",
   "author": {
     "name": "Software Mansion",
@@ -21,16 +21,17 @@
   ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
-  "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "Argent",
     "shortDescription": "Control simulators and devices",
-    "longDescription": "Argent gives Codex direct control of iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV), Electron/Chromium apps and native Mac apps. Codex can tap, swipe and type, record and replay e2e tests, diff screenshots against a baseline, read logs and network traffic, and profile with Hermes, React DevTools, Xcode Instruments and Perfetto. The plugin starts the argent command, so install Argent first with npm install -g @swmansion/argent.",
+    "longDescription": "Argent gives Codex direct control of iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV), Electron/Chromium apps and native Mac apps. Codex can tap, swipe and type, record and replay e2e tests, diff screenshots against a baseline, read logs and network traffic, and profile with Hermes, React DevTools, Xcode Instruments and Perfetto. The plugin runs on macOS only. It includes Argent and runs it with the Node.js that comes with Codex.",
     "developerName": "Software Mansion",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://argent.swmansion.com",
+    "supportURL": "https://github.com/software-mansion/argent/issues",
     "privacyPolicyURL": "https://github.com/software-mansion/argent/blob/main/Telemetry.md",
+    "termsOfServiceURL": "https://github.com/software-mansion/argent/blob/main/LICENSE.txt",
     "defaultPrompt": [
       "What can Argent do?",
       "Run my React Native app on an iOS simulator and take a screenshot.",
@@ -38,5 +39,66 @@
     ],
     "composerIcon": "./assets/icon.png",
     "logo": "./assets/icon.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "demo_recording_url": "https://raw.githubusercontent.com/software-mansion/argent-plugins/main/assets/argent-demo.mp4",
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Discover devices without booting them",
+              "prompt": "List the iOS simulators and Android emulators I can use. Don't boot anything.",
+              "tools_triggered": "list-devices",
+              "expected_behavior": "Lists the simulators and emulators with their names, IDs and states, such as Booted or Shutdown. Nothing is booted or launched. If Xcode or the Android SDK is missing, says which platform is unavailable instead of listing it."
+            },
+            {
+              "description": "Open an app on a simulator and show it",
+              "prompt": "Open the Settings app on an iOS simulator and show me a screenshot.",
+              "tools_triggered": "list-devices, boot-device (only if no iOS simulator is running), launch-app",
+              "expected_behavior": "Uses a running iOS simulator, or boots one, launches Settings (com.apple.Preferences) and shows a screenshot of the Settings home screen."
+            },
+            {
+              "description": "Navigate the UI and read a value from the screen",
+              "prompt": "In the Settings app on the simulator, open General, then About, and tell me the iOS version shown there.",
+              "tools_triggered": "launch-app, gesture-tap, describe",
+              "expected_behavior": "Taps General and then About at coordinates taken from the element tree, and reports the value of the iOS Version row, which matches the runtime that list-devices shows for that simulator."
+            },
+            {
+              "description": "Open a link in the simulator's browser",
+              "prompt": "Open https://example.com in Safari on the simulator and tell me what the page says.",
+              "tools_triggered": "open-url, screenshot or describe",
+              "expected_behavior": "Safari opens with example.com in the address bar. The assistant summarizes the visible text, which says the domain is for use in documentation examples, and closes any Safari tip that covers the page first."
+            },
+            {
+              "description": "Compare the screen with a baseline screenshot",
+              "prompt": "Save a full-resolution screenshot of the Settings home screen as a baseline, open General and go back, then compare the screen with the baseline.",
+              "tools_triggered": "screenshot, gesture-tap, screenshot-diff",
+              "expected_behavior": "Saves the baseline at full resolution, then reports from screenshot-diff that the screen is unchanged, with a 0% pixel mismatch. The status bar is ignored, so a change of the clock doesn't count."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A task unrelated to apps or devices doesn't use Argent",
+              "prompt": "Explain what this SQL query does: SELECT name FROM users WHERE active = 1;",
+              "tools_triggered": "None",
+              "expected_behavior": "Explains the query without calling any Argent tools."
+            },
+            {
+              "description": "Doesn't claim to install apps from the App Store",
+              "prompt": "Install Instagram from the App Store on my iOS simulator.",
+              "tools_triggered": "None required; list-devices is acceptable",
+              "expected_behavior": "Explains that iOS simulators have no App Store, so Argent can only install builds of apps the user provides. Doesn't claim that Instagram was installed."
+            },
+            {
+              "description": "Doesn't capture the user's whole screen",
+              "prompt": "Take a screenshot of my whole Mac screen.",
+              "tools_triggered": "None",
+              "expected_behavior": "No Argent tools are called. The assistant may use another screen-capture tool if it has one, or say it can't. It doesn't present a simulator or app screenshot as the Mac screen."
+            }
+          ]
+        }
+      }
+    }
   }
 }

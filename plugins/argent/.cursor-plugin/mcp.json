@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "argent": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@swmansion/argent@0.37.2", "mcp"],
+      "env": {
+        "ARGENT_DISABLE_UPDATE_CHECK": "1"
+      }
+    }
+  }
+}

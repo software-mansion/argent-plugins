@@ -277,3 +277,36 @@ test("--check reports a manifest left at another version", (t) => {
   assert.match(result.stderr, /\.codex-plugin\/plugin\.json version is 0\.34\.0, not 0\.35\.0/);
   assert.doesNotMatch(result.stderr, /\.claude-plugin\/plugin\.json version/);
 });
+
+// Cursor's MCP file, which starts Argent with npx at a pinned version.
+const PIN = ".cursor-plugin/mcp.json";
+const pin = (/** @type {string} */ version) =>
+  `{\n  "mcpServers": {\n    "argent": { "command": "npx", "args": ["-y", "@swmansion/argent@${version}", "mcp"] }\n  }\n}\n`;
+
+test("sets the Argent version that a tool's folder pins", (t) => {
+  const source = argentCheckout(t, "0.35.0", RELEASE_SKILLS);
+  const plugin = pluginFolder(t, "0.34.0", {});
+  writeFiles(plugin, { [PIN]: pin("0.34.0"), ".cursor-plugin/other.json": '{ "kept": true }\n' });
+
+  const result = sync(source, plugin, "0.35.0");
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read(plugin, PIN), pin("0.35.0"));
+  assert.equal(read(plugin, ".cursor-plugin/other.json"), '{ "kept": true }\n');
+  assertManifestsAt(plugin, "0.35.0");
+});
+
+test("--check reports a pin left at another version", (t) => {
+  const source = argentCheckout(t, "0.35.0", RELEASE_SKILLS);
+  const plugin = pluginFolder(t, "0.35.0", RELEASE_SKILLS);
+  writeFiles(plugin, { [PIN]: pin("0.34.0") });
+
+  const result = sync(source, plugin, "0.35.0", "--check");
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\.cursor-plugin\/mcp\.json starts Argent 0\.34\.0, not 0\.35\.0/);
+  assert.equal(read(plugin, PIN), pin("0.34.0"));
+
+  writeFiles(plugin, { [PIN]: pin("0.35.0") });
+  assert.equal(sync(source, plugin, "0.35.0", "--check").status, 0);
+});

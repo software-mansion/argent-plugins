@@ -1,16 +1,12 @@
 # Argent plugins
 
-This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code, Codex and Cursor. The plugin itself is the [`plugins/argent/`](plugins/argent) folder, which all three tools install from, and [its README](plugins/argent/README.md) is what Anthropic's plugin directory shows to users. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
+This repository holds the plugin that brings [Argent](https://argent.swmansion.com) to Claude Code, Codex and Cursor. The plugin itself is the [`plugins/argent/`](plugins/argent) folder. Claude Code and Cursor install that folder, and the Codex plugin is built from it with Argent's MCP server inside. Argent's own code lives in [software-mansion/argent](https://github.com/software-mansion/argent).
 
 ## Install
 
-Argent itself has to be installed too: `npx @swmansion/argent init`.
-
 ### Claude Code
 
-From Anthropic's plugin directory: find Argent under **Customize > Plugins** on claude.ai, or run `/plugin directory` in Claude Code.
-
-From this repository, which is also a plugin marketplace named `swmansion`:
+Install Argent itself first: `npm install -g @swmansion/argent`. Then install the plugin from this repository, which is also a plugin marketplace named `swmansion`:
 
 ```
 /plugin install argent --marketplace software-mansion/argent-plugins
@@ -18,22 +14,9 @@ From this repository, which is also a plugin marketplace named `swmansion`:
 
 That adds the marketplace and installs the plugin in one step, in Claude Code 2.1.275 or later. On older versions, run `/plugin marketplace add software-mansion/argent-plugins`, then `/plugin install argent@swmansion`.
 
-### Codex
-
-This repository is also a Codex marketplace named `swmansion`:
-
-```
-codex plugin marketplace add software-mansion/argent-plugins
-codex plugin add argent@swmansion
-```
-
-Or, after adding the marketplace, install Argent from `/plugins` in Codex. Codex runs the plugin's session-start check only after you trust it in `/hooks`.
-
-The plugin isn't in OpenAI's plugin directory: it doesn't accept plugins with hooks, and plugins that start a local MCP server are limited to approved partners.
-
 ### Cursor
 
-The plugin isn't in the Cursor Marketplace yet, so for now you can install it manually:
+In Cursor the plugin starts Argent with `npx`, so it needs Node.js on PATH but no separate install of Argent. The plugin isn't in the Cursor Marketplace yet, so for now you can install it manually:
 
 1. Clone this repository and copy the plugin into Cursor's folder for local plugins:
 
@@ -48,53 +31,50 @@ The plugin isn't in the Cursor Marketplace yet, so for now you can install it ma
 
 Notes:
 
+- The first start downloads Argent, so its tools can take a moment to appear.
 - To update, pull the repository, delete `~/.cursor/plugins/local/argent`, copy the folder again and reload the window. Cursor doesn't load a symlink to the repository instead.
 - On Cursor's Enterprise plan, an admin has to turn on **Allow Local Plugin Imports** first. Teams and Enterprise plans can instead import this repository as a team marketplace under **Dashboard > Plugins & MCPs**.
 - If you set Argent up for Cursor with `argent init`, use either that or the plugin. Both together add Argent's MCP server and skills twice.
 
-## Layout
+## Contributing
 
-| Path                                        | What it is                                                                                                              |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `plugins/argent/`                           | The plugin: the folder submitted to Anthropic's directory, and the only folder users get                                |
-| `plugins/argent/.claude-plugin/plugin.json` | The Claude Code manifest                                                                                                |
-| `plugins/argent/.codex-plugin/plugin.json`  | The Codex manifest, including its listing details under `interface`                                                     |
-| `plugins/argent/.mcp.json`                  | Argent's MCP server, `argent mcp`, for both tools                                                                       |
-| `plugins/argent/skills/`                    | Argent's skills, copied from the argent repository by the sync workflow. Don't edit here                                |
-| `plugins/argent/hooks/`                     | The check at session start of `argent` and of its version: `hooks.json` starts it in Claude Code, `codex.json` in Codex |
-| `plugins/argent/assets/icon.png`            | The plugin's icon, for both tools                                                                                       |
-| `.claude-plugin/marketplace.json`           | Makes this repository a Claude Code marketplace named `swmansion`, listing the plugin                                   |
-| `.agents/plugins/marketplace.json`          | Makes this repository a Codex marketplace named `swmansion`, listing the plugin                                         |
-| `scripts/sync-skills.mjs`                   | Copies the skills from an Argent release and sets the plugin version                                                    |
-| `test/`                                     | Tests for the hook and the sync script                                                                                  |
+| Path                                               | What it is                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `plugins/argent/`                                  | The plugin, and the only folder Claude Code and Cursor users get                                             |
+| `plugins/argent/skills/`                           | Argent's skills, copied from each Argent release                                                             |
+| `plugins/argent/hooks/`                            | The session-start check: of the `argent` command and its version in Claude Code, and of `npx` in Cursor      |
+| `plugins/argent/.mcp.json`                         | Starts Argent's MCP server with `argent mcp` in Claude Code                                                  |
+| `plugins/argent/.claude-plugin/`, `.codex-plugin/` | The Claude Code and Codex manifests                                                                          |
+| `plugins/argent/.cursor-plugin/`                   | The Cursor manifest, and the MCP file that starts Argent with `npx` at the plugin's version                  |
+| `.claude-plugin/`, `.cursor-plugin/`               | The `swmansion` marketplace for Claude Code and for Cursor                                                   |
+| `scripts/sync-skills.mjs`                          | Copies the skills from an Argent release and sets the plugin's version, also where Cursor's MCP file pins it |
+| `scripts/build-codex-zip.mjs`                      | Builds the Codex plugin as a ZIP, with Argent's MCP server inside                                            |
+| `scripts/smoke-test-codex-zip.mjs`                 | Starts the server from a built Codex ZIP and checks its tools                                                |
+| `codex-zip/`                                       | The Codex ZIP's build, smoke test, constants, and launcher                                                   |
+| `test/`                                            | Tests for the hook and the scripts                                                                           |
 
-## Releases
+Don't edit the skills here. They're copied from [`packages/skills/skills`](https://github.com/software-mansion/argent/tree/main/packages/skills/skills) in the argent repository with each release. Change them in the argent repository instead.
 
-The plugin follows Argent's stable releases, and nobody releases it by hand:
+## Privacy
 
-1. Once a stable release is on npm, the argent repository's [`sync-claude-plugin.yml`](https://github.com/software-mansion/argent/blob/main/.github/workflows/sync-claude-plugin.yml) starts [`sync.yml`](.github/workflows/sync.yml) here with the version, and waits for it.
-2. `sync.yml` copies `packages/skills/skills` from tag `v<version>` of the argent repository, sets `version` in each tool's manifest, runs the tests and validation, and pushes the result to `main`.
-3. Anthropic's directory follows `main`. It scans the new commit and publishes it as the plugin's new version. Codex installs from its own copy of this repository, which `codex plugin marketplace upgrade` refreshes.
+The plugin itself sends nothing. Argent collects usage telemetry by default; turn it off with `argent telemetry disable`. See the [Privacy Notice](https://github.com/software-mansion/argent/blob/main/Telemetry.md).
 
-A failed sync also fails the run in the argent repository. To retry, or to re-sync or roll back to a given release, run **Sync with Argent** from this repository's Actions tab with that version.
+If the `argent` command isn't installed, create `~/.argent/config.json` with the content below, or add the `telemetry` entry to that file if it exists.
 
-Skill changes belong in the argent repository: CI fails when `plugins/argent/skills` differs from the release that the manifests name, or when the manifests name different versions. Everything else in `plugins/argent/`, such as the manifests, the hook and the README, is edited here. Claude Code only updates an installed plugin when its version changes, and Codex keeps installed plugins by version too, so those edits reach users with the next Argent release.
+```json
+{
+  "telemetry": {
+    "enabled": false
+  }
+}
+```
 
-The sync depends on two pieces of setup:
+## License
 
-- **The plugin-sync GitHub App.** The argent repository starts the sync with a token from an org-owned GitHub App that is installed on this repository only, with the **Actions: write** permission. Its client ID is the `CLAUDE_PLUGIN_SYNC_CLIENT_ID` variable in the argent repository, and its private key the `CLAUDE_PLUGIN_SYNC_PRIVATE_KEY` secret.
-- **Pushing to `main`.** `sync.yml` pushes straight to `main` with `GITHUB_TOKEN`, so any branch protection on `main` must still allow that push.
+The plugin is released under the [Apache License 2.0](LICENSE). Argent, which the plugin starts, has its [own license](https://github.com/software-mansion/argent/blob/main/LICENSE.txt): Apache-2.0 for its source code, with proprietary binaries.
 
-## Anthropic directory submission
+## Argent is created by Software Mansion
 
-Submitted from [claude.ai/directory/manage](https://claude.ai/directory/manage) with repository `software-mansion/argent-plugins`, plugin path `plugins/argent`, and branch `main`. The repository and folder can't be changed after submitting.
+Since 2012 [Software Mansion](https://swmansion.com) is a software agency with experience in building web and mobile apps. We are Core React Native Contributors and experts in dealing with all kinds of React Native issues. We can help you build your next dream product – [Hire us](https://swmansion.com/contact/projects?utm_source=argent&utm_medium=readme).
 
-Expect the directory to hold versions for a reviewer: the MCP server is the `argent` command installed on the user's machine rather than a file in the plugin, and the hook is a Node.js script, which the validator doesn't read through. A hold isn't a rejection, but a person reads the version before it goes live.
-
-## Developing
-
-- `npm test` runs the tests.
-- `npm run validate` runs the directory's checks with Claude Code.
-- `claude --plugin-dir plugins/argent` loads your working copy into Claude Code for one session.
-- `codex plugin marketplace add .` adds your working copy as a Codex marketplace, and `codex plugin add argent@swmansion` installs from it. Codex installs a copy, so run `codex plugin remove argent@swmansion` and add it again after a change.
-- To try skills from a local argent checkout before they're released, run `npm run sync -- --source ../argent --version <that checkout's version>`, then undo it with `git checkout plugins/argent && git clean -fd plugins/argent`.
+[![swm](https://logo.swmansion.com/logo?color=white&variant=desktop&width=150&tag=argent-github "Software Mansion")](https://swmansion.com)

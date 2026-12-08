@@ -1,7 +1,7 @@
 {
   "name": "argent",
   "displayName": "Argent",
-  "version": "0.35.0",
+  "version": "0.37.2",
   "description": "Control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps from Claude Code",
   "author": {
     "name": "Software Mansion",
@@ -11,6 +11,9 @@
   "repository": "https://github.com/software-mansion/argent-plugins",
   "license": "Apache-2.0",
   "icon": "./assets/icon.png",
+  "documentationUrl": "https://docs.swmansion.com/argent/",
+  "supportUrl": "https://github.com/software-mansion/argent/issues",
+  "privacyPolicyUrl": "https://github.com/software-mansion/argent/blob/main/Telemetry.md",
   "keywords": [
     "ios",
     "android",
