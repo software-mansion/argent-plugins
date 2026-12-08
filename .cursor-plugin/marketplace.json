@@ -1,0 +1,15 @@
+{
+  "name": "swmansion",
+  "owner": {
+    "name": "Software Mansion"
+  },
+  "metadata": {
+    "description": "Cursor plugins from Software Mansion"
+  },
+  "plugins": [
+    {
+      "name": "argent",
+      "source": "./plugins/argent"
+    }
+  ]
+}

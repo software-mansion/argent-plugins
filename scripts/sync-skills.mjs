@@ -2,8 +2,9 @@
 // Makes the plugin match one Argent release: replaces plugins/argent/skills with the
 // skills from a checkout of the argent repository at tag v<version>, and sets
 // the version to <version> in each tool's manifest (.claude-plugin/plugin.json,
-// .codex-plugin/plugin.json, and so on). The sync workflow runs it for each new
-// stable release.
+// .codex-plugin/plugin.json, and so on) and wherever a tool's folder pins the
+// Argent it starts (.cursor-plugin/mcp.json). The sync workflow runs it for each
+// new stable release.
 //
 // With --check it changes nothing and fails when the plugin differs from that
 // release. CI runs it that way, because the skills are maintained in the argent
@@ -81,6 +82,17 @@ function skillDifferences(expectedDir, actualDir) {
   return lines;
 }
 
+// How a file names the Argent release it starts, as in `npx -y @swmansion/argent@0.37.2 mcp`.
+const PINNED_ARGENT = /(@swmansion\/argent@)(\d+\.\d+\.\d+)/g;
+
+/**
+ * The Argent versions that `text` pins.
+ * @param {string} text
+ */
+function pinnedVersions(text) {
+  return [...text.matchAll(PINNED_ARGENT)].map((match) => match[2]);
+}
+
 /** @type {{ source?: string, version?: string, plugin: string, check: boolean }} */
 let options;
 try {
@@ -127,13 +139,28 @@ if (!existsSync(sourceSkills) || !listFiles(sourceSkills).some((f) => f.endsWith
 // another tool is kept in step without changing this script.
 /** @type {{ path: string, name: string, text: string }[]} */
 let manifests;
+// A tool's folder can hold more than its manifest. Cursor's has the MCP file that
+// starts Argent with npx at a pinned version, and that pin follows the release
+// too: the server it starts has to be the one the skills are from.
+/** @type {{ path: string, name: string, text: string }[]} */
+let pins;
 try {
-  manifests = readdirSync(plugin)
+  const toolFolders = readdirSync(plugin)
     .filter((entry) => /^\.[a-z]+-plugin$/.test(entry))
-    .sort()
+    .sort();
+  manifests = toolFolders
     .map((entry) => ({ name: `${entry}/plugin.json`, path: join(plugin, entry, "plugin.json") }))
     .filter(({ path }) => existsSync(path))
     .map((manifest) => ({ ...manifest, text: readFileSync(manifest.path, "utf8") }));
+  pins = toolFolders
+    .flatMap((entry) =>
+      readdirSync(join(plugin, entry))
+        .filter((file) => file.endsWith(".json") && file !== "plugin.json")
+        .sort()
+        .map((file) => ({ name: `${entry}/${file}`, path: join(plugin, entry, file) }))
+    )
+    .map((file) => ({ ...file, text: readFileSync(file.path, "utf8") }))
+    .filter(({ text }) => pinnedVersions(text).length > 0);
 } catch (error) {
   fail(error.message);
 }
@@ -146,6 +173,11 @@ if (check) {
       .map(({ name, text }) => ({ name, manifestVersion: JSON.parse(text).version }))
       .filter(({ manifestVersion }) => manifestVersion !== version)
       .map(({ name, manifestVersion }) => `${name} version is ${manifestVersion}, not ${version}`),
+    ...pins.flatMap(({ name, text }) =>
+      pinnedVersions(text)
+        .filter((pinned) => pinned !== version)
+        .map((pinned) => `${name} starts Argent ${pinned}, not ${version}`)
+    ),
     ...skillDifferences(sourceSkills, pluginSkills),
   ];
   if (problems.length > 0) {
@@ -172,6 +204,9 @@ const updated = manifests.map(({ path, name, text }) => {
   }
   return { path, text: updatedText };
 });
+for (const { path, text } of pins) {
+  updated.push({ path, text: text.replace(PINNED_ARGENT, `$1${version}`) });
+}
 
 rmSync(pluginSkills, { recursive: true, force: true });
 cpSync(sourceSkills, pluginSkills, {
@@ -181,5 +216,5 @@ cpSync(sourceSkills, pluginSkills, {
 for (const { path, text } of updated) writeFileSync(path, text);
 console.log(
   `Copied ${listFiles(pluginSkills).length} skill files from Argent ${version} and set the version in ` +
-    `${manifests.map(({ name }) => name).join(", ")}.`
+    `${[...manifests, ...pins].map(({ name }) => name).join(", ")}.`
 );

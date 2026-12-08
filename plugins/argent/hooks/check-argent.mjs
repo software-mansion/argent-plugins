@@ -1,21 +1,30 @@
 #!/usr/bin/env node
-// SessionStart hook of the Argent plugin for Claude Code, wired up in hooks.json.
+// Session-start hook of the Argent plugin, wired up in hooks.json for Claude Code
+// and in cursor.json for Cursor, which passes `cursor` as the first argument.
 //
-// Installing the plugin doesn't install Argent. The plugin starts its MCP server
-// as `argent mcp` and the skills run `argent` commands, so both need the CLI on
-// PATH, and the agent starts the server without checking: when the command is
-// missing, the server only shows as failed. The skills also come from a single
-// Argent release, the one the plugin's version names, while users install and
-// update Argent on their own, so the two can drift apart either way. This hook
-// catches a missing `argent` and a version that differs from the plugin's, and
-// tells the agent, which offers the install or the update to the user. It prints
-// nothing when `argent` is on PATH at the plugin's version, so a working setup
-// costs no context.
+// In Claude Code, installing the plugin doesn't install Argent. The plugin starts
+// its MCP server as `argent mcp` and the skills run `argent` commands, so both
+// need the CLI on PATH, and the agent starts the server without checking: when
+// the command is missing, the server only shows as failed. The skills also come
+// from a single Argent release, the one the plugin's version names, while users
+// install and update Argent on their own, so the two can drift apart either way.
+// This hook catches a missing `argent` and a version that differs from the
+// plugin's, and tells the agent, which offers the install or the update to the
+// user. It prints nothing when `argent` is on PATH at the plugin's version, so a
+// working setup costs no context.
+//
+// In Cursor the plugin starts Argent with `npx`, at the plugin's version, so the
+// server needs no install and can't drift from the skills. Two things can still
+// be missing. One is npx itself, without which the server only shows as failed.
+// The other is the `argent` command that the skills name, which npx doesn't put
+// on PATH: the hook tells the agent to run those commands through npx too.
 //
 // Claude Code adds a SessionStart hook's plain stdout to the agent's context. It
 // runs this file as `node <this file>` rather than through a shell, so it behaves
 // the same on Windows without Git Bash, and `process.version` is the Node.js that
-// a global `argent` would run on.
+// a global `argent` would run on. Cursor reads the context from
+// `additional_context` in a JSON object on stdout instead, and runs plugin hooks
+// from the plugin's folder, so cursor.json names this file by a relative path.
 
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, statSync } from "node:fs";
@@ -24,6 +33,10 @@ import { delimiter, join } from "node:path";
 // What the user does after an install or update of Argent, so that Claude Code
 // starts the new server.
 const RECONNECT = "select Reconnect for plugin:argent:argent in /mcp, or restart Claude Code,";
+
+// What a request has to be about for Argent to matter to it.
+const NEEDS_ARGENT =
+  "driving an iOS simulator, Android emulator, device, TV, Mac app or Electron app, running e2e tests, comparing screenshots or profiling";
 
 /**
  * The runnable file that `name` resolves to on PATH, the way a shell would find
@@ -84,10 +97,13 @@ function argentVersion(file) {
   return result.status === 0 ? parseVersion(result.stdout) : null;
 }
 
-/** The version in this plugin's Claude Code manifest, or null. */
-function pluginVersion() {
+/**
+ * The version in this plugin's manifest for one tool, or null.
+ * @param {string} folder The tool's manifest folder, such as `.claude-plugin`.
+ */
+function pluginVersion(folder) {
   try {
-    const manifest = new URL("../.claude-plugin/plugin.json", import.meta.url);
+    const manifest = new URL(`../${folder}/plugin.json`, import.meta.url);
     return parseVersion(JSON.parse(readFileSync(manifest, "utf8")).version);
   } catch {
     return null;
@@ -104,26 +120,29 @@ function compareVersions(a, b) {
   return index === -1 ? 0 : a.numbers[index] - b.numbers[index];
 }
 
-const argent = findOnPath("argent");
+function checkClaudeCode() {
+  const argent = findOnPath("argent");
 
-if (!argent) {
-  // npm only warns when Node.js is outside Argent's `engines` range, and installs
-  // anyway, so Claude checks the range before installing. It reads the range
-  // from npm because a copy here would go stale.
-  console.log(
-    [
-      "The Argent plugin for Claude Code is enabled, but the `argent` command is not on PATH. The plugin's Argent MCP server (plugin:argent:argent) could not start, and the `argent` commands in the Argent skills will fail.",
-      "",
-      "If the user asks for something that needs Argent, such as driving an iOS simulator, Android emulator, device, TV, Mac app or Electron app, running e2e tests, comparing screenshots or profiling, tell them Argent isn't installed and offer to install it with `npm install -g @swmansion/argent`. Run the install only after they agree. Otherwise, don't bring it up.",
-      "",
-      `The Node.js on PATH is ${process.version}. Before installing, compare it with the Node.js versions Argent supports, from \`npm view @swmansion/argent engines.node\`, and if it's outside that range, ask the user to switch Node.js first. After the install, the user has to ${RECONNECT} before Argent's tools appear.`,
-      "",
-      "Don't suggest `argent init` for Claude Code: this plugin already provides Argent's MCP server and skills.",
-    ].join("\n")
-  );
-} else {
+  if (!argent) {
+    // npm only warns when Node.js is outside Argent's `engines` range, and installs
+    // anyway, so Claude checks the range before installing. It reads the range
+    // from npm because a copy here would go stale.
+    console.log(
+      [
+        "The Argent plugin for Claude Code is enabled, but the `argent` command is not on PATH. The plugin's Argent MCP server (plugin:argent:argent) could not start, and the `argent` commands in the Argent skills will fail.",
+        "",
+        `If the user asks for something that needs Argent, such as ${NEEDS_ARGENT}, tell them Argent isn't installed and offer to install it with \`npm install -g @swmansion/argent\`. Run the install only after they agree. Otherwise, don't bring it up.`,
+        "",
+        `The Node.js on PATH is ${process.version}. Before installing, compare it with the Node.js versions Argent supports, from \`npm view @swmansion/argent engines.node\`, and if it's outside that range, ask the user to switch Node.js first. After the install, the user has to ${RECONNECT} before Argent's tools appear.`,
+        "",
+        "Don't suggest `argent init` for Claude Code: this plugin already provides Argent's MCP server and skills.",
+      ].join("\n")
+    );
+    return;
+  }
+
   const installed = argentVersion(argent);
-  const plugin = pluginVersion();
+  const plugin = pluginVersion(".claude-plugin");
   // Without both versions there's nothing to compare: an `argent` on PATH that
   // doesn't report its version still counts as installed.
   const difference = installed && plugin ? compareVersions(installed, plugin) : 0;
@@ -149,3 +168,39 @@ if (!argent) {
     );
   }
 }
+
+function checkCursor() {
+  /** @param {string[]} lines */
+  const report = (lines) => console.log(JSON.stringify({ additional_context: lines.join("\n") }));
+
+  if (!findOnPath("npx")) {
+    report([
+      "The Argent plugin starts Argent with `npx`, which is not on PATH, so the plugin's Argent MCP server could not start.",
+      "",
+      `If the user asks for something that needs Argent, such as ${NEEDS_ARGENT}, tell them that Argent needs Node.js with npm installed and on PATH. After installing it, they have to run Developer: Reload Window, or restart the app, before Argent's tools appear. Otherwise, don't bring it up.`,
+    ]);
+    return;
+  }
+
+  // The command to give in place of `argent` needs the version the server runs.
+  const plugin = pluginVersion(".cursor-plugin");
+  if (!plugin) return;
+  const argent = findOnPath("argent");
+  const installed = argent ? argentVersion(argent) : null;
+  // An `argent` on PATH at the plugin's version is the same Argent the server
+  // runs, so the skills' commands work as written.
+  if (installed && compareVersions(installed, plugin) === 0) return;
+
+  const onPath = installed
+    ? `Argent ${installed.text}`
+    : "an Argent that doesn't report its version";
+  report([
+    argent
+      ? `This plugin's MCP server and skills are from Argent ${plugin.text}, which it starts with npx, while the \`argent\` command on PATH is ${onPath}.`
+      : `The \`argent\` command is not on PATH: this plugin starts Argent ${plugin.text} with npx.`,
+    `Where an Argent skill tells you to run \`argent <arguments>\`, run \`npx -y @swmansion/argent@${plugin.text} <arguments>\` instead.`,
+  ]);
+}
+
+if (process.argv[2] === "cursor") checkCursor();
+else checkClaudeCode();

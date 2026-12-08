@@ -1,9 +1,13 @@
 /**
- * Pins the plugin's SessionStart hook for Claude Code (plugins/argent/hooks): that
- * hooks.json still starts check-argent.mjs, and that the script stays silent when
- * `argent` is on PATH at the plugin's version, tells the agent how to install it
- * when it isn't on PATH, and how to update Argent or the plugin when the versions
- * differ. The script is run for real against a PATH this test controls.
+ * Pins the plugin's session-start hook (plugins/argent/hooks). For Claude Code:
+ * that hooks.json still starts check-argent.mjs, and that the script stays silent
+ * when `argent` is on PATH at the plugin's version, tells the agent how to install
+ * it when it isn't on PATH, and how to update Argent or the plugin when the
+ * versions differ. For Cursor, where the plugin starts Argent with npx: that
+ * cursor.json still starts the script, and that the script tells the agent how to
+ * run `argent` commands when the command on PATH isn't the plugin's Argent, and
+ * that the server can't start without npx. The script is run for real against a
+ * PATH this test controls.
  *
  * Run: node --test test/check-argent.test.mjs
  */
@@ -36,13 +40,14 @@ const isWindows = process.platform === "win32";
  * absolute path, so the PATH under test decides only whether `argent` is found.
  * @param {string[]} pathDirs
  * @param {string} [script] the hook to run, by default the plugin's own
+ * @param {string[]} [args] what the hooks file passes after the script
  */
-function runHook(pathDirs, script = HOOK_SCRIPT) {
+function runHook(pathDirs, script = HOOK_SCRIPT, args = []) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH")
   );
   env.PATH = pathDirs.join(isWindows ? ";" : ":");
-  return spawnSync(process.execPath, [script], { encoding: "utf8", env });
+  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env });
 }
 
 /**
@@ -58,24 +63,25 @@ function tempDir(t) {
 /**
  * An `argent` stand-in the way npm installs one globally: an executable script on
  * macOS and Linux, a .cmd shim on Windows. Whatever it's run with, it prints
- * `version`, if given, and exits with `exitCode`.
+ * `version`, if given, and exits with `exitCode`. `name` makes it a stand-in for
+ * another command, such as `npx`.
  * @param {string} dir
- * @param {{ executable?: boolean, version?: string, exitCode?: number }} [options]
+ * @param {{ name?: string, executable?: boolean, version?: string, exitCode?: number }} [options]
  */
-function writeFakeArgent(dir, { executable = true, version, exitCode = 0 } = {}) {
+function writeFakeArgent(dir, { name = "argent", executable = true, version, exitCode = 0 } = {}) {
   if (isWindows) {
     const lines = ["@echo off", ...(version ? [`echo ${version}`] : []), `exit /b ${exitCode}`];
-    writeFileSync(join(dir, "argent.cmd"), lines.join("\r\n") + "\r\n");
+    writeFileSync(join(dir, `${name}.cmd`), lines.join("\r\n") + "\r\n");
   } else {
     const lines = ["#!/bin/sh", ...(version ? [`echo ${version}`] : []), `exit ${exitCode}`];
-    writeFileSync(join(dir, "argent"), lines.join("\n") + "\n", {
+    writeFileSync(join(dir, name), lines.join("\n") + "\n", {
       mode: executable ? 0o755 : 0o644,
     });
   }
 }
 
 /**
- * A copy of the hook in a plugin folder of its own, whose manifest names
+ * A copy of the hook in a plugin folder of its own, whose manifests name
  * `version`, so a test can pick the plugin's version. Returns the copied script.
  * @param {import("node:test").TestContext} t
  * @param {string} version
@@ -85,11 +91,10 @@ function pluginCopy(t, version) {
   mkdirSync(join(root, "hooks"));
   const script = join(root, "hooks", "check-argent.mjs");
   copyFileSync(HOOK_SCRIPT, script);
-  mkdirSync(join(root, ".claude-plugin"));
-  writeFileSync(
-    join(root, ".claude-plugin", "plugin.json"),
-    JSON.stringify({ name: "argent", version })
-  );
+  for (const folder of [".claude-plugin", ".cursor-plugin"]) {
+    mkdirSync(join(root, folder));
+    writeFileSync(join(root, folder, "plugin.json"), JSON.stringify({ name: "argent", version }));
+  }
   return script;
 }
 
@@ -211,3 +216,80 @@ test(
     assert.match(result.stdout, /the `argent` command is not on PATH/);
   }
 );
+
+/**
+ * Runs a copy of the hook the way Cursor does, with the plugin at 0.37.2 and an
+ * `npx` on PATH. `argent` describes the `argent` on PATH; without it there is none.
+ * Returns the context the hook gives the agent, or "" when it prints nothing.
+ * @param {import("node:test").TestContext} t
+ * @param {{ version?: string, exitCode?: number }} [argent]
+ */
+function cursorContext(t, argent) {
+  const bin = tempDir(t);
+  writeFakeArgent(bin, { name: "npx" });
+  if (argent) writeFakeArgent(bin, argent);
+  const result = runHook([bin], pluginCopy(t, "0.37.2"), ["cursor"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  return result.stdout === "" ? "" : JSON.parse(result.stdout).additional_context;
+}
+
+test("cursor.json starts check-argent.mjs for Cursor on every session start", () => {
+  const manifest = JSON.parse(
+    readFileSync(join(PLUGIN_ROOT, ".cursor-plugin", "plugin.json"), "utf8")
+  );
+  assert.equal(manifest.hooks, "./hooks/cursor.json");
+  const config = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "cursor.json"), "utf8"));
+  // Cursor runs plugin hooks from the plugin's folder, hence the relative path.
+  assert.deepEqual(config.hooks.sessionStart, [
+    { command: "node ./hooks/check-argent.mjs cursor" },
+  ]);
+});
+
+test("Cursor starts the Argent that the hook tells the agent to run", () => {
+  const manifest = JSON.parse(
+    readFileSync(join(PLUGIN_ROOT, ".cursor-plugin", "plugin.json"), "utf8")
+  );
+  assert.equal(manifest.mcpServers, "./.cursor-plugin/mcp.json");
+  const { argent } = JSON.parse(
+    readFileSync(join(PLUGIN_ROOT, ".cursor-plugin", "mcp.json"), "utf8")
+  ).mcpServers;
+  assert.equal(argent.command, "npx");
+  // The hook builds the same command from the manifest's version.
+  assert.deepEqual(argent.args, ["-y", `@swmansion/argent@${manifest.version}`, "mcp"]);
+});
+
+test("in Cursor, prints nothing when argent on PATH is at the plugin's version", (t) => {
+  assert.equal(cursorContext(t, { version: "0.37.2" }), "");
+});
+
+test("in Cursor, tells the agent to run argent through npx when it isn't on PATH", (t) => {
+  const context = cursorContext(t);
+  assert.match(context, /The `argent` command is not on PATH/);
+  assert.match(context, /run `npx -y @swmansion\/argent@0\.37\.2 <arguments>` instead/);
+  // npx starts the server, so there is nothing to install or to reload for.
+  assert.doesNotMatch(context, /npm install|Reload Window/);
+});
+
+test("in Cursor, tells the agent to run argent through npx when the one on PATH differs", (t) => {
+  const older = cursorContext(t, { version: "0.35.0" });
+  assert.match(older, /the `argent` command on PATH is Argent 0\.35\.0/);
+  assert.match(older, /run `npx -y @swmansion\/argent@0\.37\.2 <arguments>` instead/);
+
+  const silent = cursorContext(t, { exitCode: 1 });
+  assert.match(silent, /an Argent that doesn't report its version/);
+  assert.match(silent, /run `npx -y @swmansion\/argent@0\.37\.2 <arguments>` instead/);
+});
+
+test("in Cursor, says the server could not start when npx isn't on PATH", (t) => {
+  const bin = tempDir(t);
+  writeFakeArgent(bin, { version: "0.37.2" });
+  const result = runHook([bin], pluginCopy(t, "0.37.2"), ["cursor"]);
+  assert.equal(result.status, 0, result.stderr);
+  const context = JSON.parse(result.stdout).additional_context;
+  assert.match(context, /starts Argent with `npx`, which is not on PATH/);
+  assert.match(context, /Argent MCP server could not start/);
+  assert.match(context, /Developer: Reload Window, or restart the app,/);
+  // The app is being renamed, so the messages leave its name to the agent.
+  assert.doesNotMatch(context, /Cursor|Grok/);
+});
