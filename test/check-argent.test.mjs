@@ -289,5 +289,7 @@ test("in Cursor, says the server could not start when npx isn't on PATH", (t) =>
   const context = JSON.parse(result.stdout).additional_context;
   assert.match(context, /starts Argent with `npx`, which is not on PATH/);
   assert.match(context, /Argent MCP server could not start/);
-  assert.match(context, /Developer: Reload Window in Cursor/);
+  assert.match(context, /Developer: Reload Window, or restart the app,/);
+  // The app is being renamed, so the messages leave its name to the agent.
+  assert.doesNotMatch(context, /Cursor|Grok/);
 });

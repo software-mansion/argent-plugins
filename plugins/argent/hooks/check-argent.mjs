@@ -175,9 +175,9 @@ function checkCursor() {
 
   if (!findOnPath("npx")) {
     report([
-      "The Argent plugin for Cursor starts Argent with `npx`, which is not on PATH, so the plugin's Argent MCP server could not start.",
+      "The Argent plugin starts Argent with `npx`, which is not on PATH, so the plugin's Argent MCP server could not start.",
       "",
-      `If the user asks for something that needs Argent, such as ${NEEDS_ARGENT}, tell them that Argent needs Node.js with npm installed and on PATH. After installing it, they have to run Developer: Reload Window in Cursor, or restart Cursor, before Argent's tools appear. Otherwise, don't bring it up.`,
+      `If the user asks for something that needs Argent, such as ${NEEDS_ARGENT}, tell them that Argent needs Node.js with npm installed and on PATH. After installing it, they have to run Developer: Reload Window, or restart the app, before Argent's tools appear. Otherwise, don't bring it up.`,
     ]);
     return;
   }
