@@ -2,7 +2,7 @@
 
 [Argent](https://argent.swmansion.com) gives Claude Code direct control of iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV), Electron/Chromium apps and native Mac apps. Claude can tap, swipe and type, record and replay e2e tests, diff screenshots against a baseline, read logs and network traffic, and profile with Hermes, React DevTools, Xcode Instruments and Perfetto.
 
-This plugin registers Argent's MCP server and adds Argent's skills, which teach Claude the workflows for each platform. It works in Claude Code, and in Cowork when the session runs on your computer. Chat on claude.ai can't start Argent's server.
+This plugin registers Argent's MCP server and adds Argent's skills, which teach Claude the workflows for each platform. It works in Claude Code, and in Cowork when the session runs on your computer. Chat on claude.ai can't start Argent's server. The plugin also works in Cursor, where the setup is different: see [Cursor](#cursor).
 
 ## Setup
 
@@ -37,6 +37,16 @@ Claude Code asks before each Argent tool runs. To let them run without asking, a
 - **Argent's MCP server**, by starting the `argent mcp` command you installed.
 - **A check at the start of each session** (`hooks/check-argent.mjs`, run with Node.js). It looks for `argent` on your PATH and runs `argent --version`. If Argent is missing, it tells the agent, so that it can offer to install it when you ask for something that needs Argent. If Argent's version differs from the plugin's, the agent offers to update Argent or the plugin the first time it uses Argent in the session. The check sends nothing anywhere.
 
+## Cursor
+
+In Cursor the plugin starts Argent with `npx`, at the plugin's own version, so skip the global install from Setup. The other requirements listed there still apply: a supported version of Node.js on PATH, and the tools for the platforms you work with. The first start downloads Argent, so it takes longer and needs a network connection.
+
+To install the plugin, follow the [Cursor steps](https://github.com/software-mansion/argent-plugins#cursor) in the repository's README.
+
+The check at the start of each session also differs. It looks for `npx` and `argent` on your PATH. If `npx` is missing, it tells the agent that Argent's server couldn't start. If `argent` is missing, or isn't the plugin's version, it tells the agent to run the `argent` commands from the skills through `npx` instead.
+
 ## Privacy
 
 Argent collects usage telemetry by default. Turn it off with `argent telemetry disable`. See the [Privacy Notice](https://github.com/software-mansion/argent/blob/main/Telemetry.md).
+
+If the `argent` command isn't installed, as in Cursor, the [repository's README](https://github.com/software-mansion/argent-plugins#privacy) shows how to turn telemetry off with a file.
