@@ -29,13 +29,6 @@ In Cursor the plugin starts Argent with `npx`, so it needs no separate install o
 2. In Cursor, run **Developer: Reload Window** and check that Argent is listed under **Customize**.
 3. In a new agent chat, ask _"What can Argent do?"_.
 
-Notes:
-
-- The first start downloads Argent, so its tools can take a moment to appear.
-- To update, pull the repository, delete `~/.cursor/plugins/local/argent`, copy the folder again and reload the window. Cursor doesn't load a symlink to the repository instead.
-- On Cursor's Enterprise plan, an admin has to turn on **Allow Local Plugin Imports** first. Teams and Enterprise plans can instead import this repository as a team marketplace under **Dashboard > Plugins & MCPs**.
-- If you set Argent up for Cursor with `argent init`, use either that or the plugin. Both together add Argent's MCP server and skills twice.
-
 ## Contributing
 
 | Path                                               | What it is                                                                                                   |
