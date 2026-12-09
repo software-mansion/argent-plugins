@@ -8,8 +8,13 @@ run-name: Sync with Argent ${{ inputs.version }}
 #
 # The argent repository starts this run for every stable release once npm has
 # it, from its sync-claude-plugin.yml, and waits for the result. Run it by hand
-# to retry, or to re-sync or roll back to a given release. Syncing the version
-# the plugin already has changes nothing.
+# to retry or to re-sync a release. Syncing the version the plugin already has
+# changes nothing.
+#
+# Syncing a version older than the plugin's fails. The argent repository starts
+# a sync again whenever a job of a publish run is re-run, and for an older
+# release that would take the plugin back. To roll back on purpose, revert the
+# sync commit.
 #
 # A push made with GITHUB_TOKEN starts no workflows, so ci.yml doesn't run on
 # the sync commit. The same checks run here before the push instead.
@@ -47,6 +52,15 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7
+
+      # `sort -V` orders versions, so the last of the two is the newer one.
+      - name: Refuse a version older than the plugin's
+        run: |
+          CURRENT=$(jq -r .version plugins/argent/.claude-plugin/plugin.json)
+          if [ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::The plugin is on $CURRENT, which is newer than $VERSION."
+            exit 1
+          fi
 
       - name: Check out Argent v${{ inputs.version }}
         uses: actions/checkout@v7
