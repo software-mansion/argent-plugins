@@ -39,7 +39,7 @@ Claude Code asks before each Argent tool runs. To let them run without asking, a
 
 ## Cursor
 
-In Cursor the plugin starts Argent with `npx`, at the plugin's own version, so skip the global install from Setup. The other requirements listed there still apply: a supported version of Node.js on PATH, and the tools for the platforms you work with. The first start downloads Argent, so it takes longer and needs a network connection.
+In Cursor the plugin starts Argent with `npx`, at the plugin's own version, so skip the global install from Setup. The other requirements listed there still apply: a supported version of Node.js on PATH, and the tools for the platforms you work with. The first start downloads Argent, so it takes longer and needs a network connection. If Argent shows no tools after installing, restart Cursor.
 
 To install the plugin, follow the [Cursor steps](https://github.com/software-mansion/argent-plugins#cursor) in the repository's README.
 

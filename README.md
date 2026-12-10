@@ -29,6 +29,8 @@ In Cursor the plugin starts Argent with `npx`, so it needs no separate install o
 2. In Cursor, run **Developer: Reload Window** and check that Argent is listed under **Customize**.
 3. In a new agent chat, ask _"What can Argent do?"_.
 
+If Argent shows no tools after installing, restart Cursor.
+
 ## Contributing
 
 | Path                                               | What it is                                                                                                   |
