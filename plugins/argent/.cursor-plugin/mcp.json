@@ -3,7 +3,7 @@
     "argent": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@swmansion/argent@0.37.2", "mcp"],
+      "args": ["-y", "@swmansion/argent@0.38.0", "mcp"],
       "env": {
         "ARGENT_DISABLE_UPDATE_CHECK": "1"
       }
