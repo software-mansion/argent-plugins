@@ -37,7 +37,7 @@ If Argent shows no tools after installing, restart Cursor.
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `plugins/argent/`                                  | The plugin, and the only folder Claude Code and Cursor users get                                             |
 | `plugins/argent/skills/`                           | Argent's skills, copied from each Argent release                                                             |
-| `plugins/argent/hooks/`                            | The session-start check: of the `argent` command and its version in Claude Code, and of `npx` in Cursor      |
+| `plugins/argent/hooks/`                            | The session-start check of `npx` and of the `argent` command, which only Cursor runs for now                 |
 | `plugins/argent/.mcp.json`                         | Starts Argent's MCP server with `argent mcp` in Claude Code                                                  |
 | `plugins/argent/.claude-plugin/`, `.codex-plugin/` | The Claude Code and Codex manifests                                                                          |
 | `plugins/argent/.cursor-plugin/`                   | The Cursor manifest, and the MCP file that starts Argent with `npx` at the plugin's version                  |

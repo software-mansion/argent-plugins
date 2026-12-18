@@ -1,9 +1,10 @@
 /**
- * Pins the plugin's session-start hook (plugins/argent/hooks). For Claude Code:
- * that hooks.json still starts check-argent.mjs, and that the script stays silent
- * when `argent` is on PATH at the plugin's version, tells the agent how to install
- * it when it isn't on PATH, and how to update Argent or the plugin when the
- * versions differ. For Cursor, where the plugin starts Argent with npx: that
+ * Pins the plugin's session-start hook (plugins/argent/hooks). For Claude Code,
+ * which runs no hook for now: that the plugin has no hooks.json, and that the
+ * script, for when it has one again, stays silent when `argent` is on PATH at the
+ * plugin's version, tells the agent how to install it when it isn't on PATH, and
+ * how to update Argent or the plugin when the versions differ. For Cursor, where
+ * the plugin starts Argent with npx: that
  * cursor.json still starts the script, and that the script tells the agent how to
  * run `argent` commands when the command on PATH isn't the plugin's Argent, and
  * that the server can't start without npx. The script is run for real against a
@@ -110,22 +111,6 @@ function runWithVersions(t, pluginVersion, argentVersion) {
   writeFakeArgent(bin, { version: argentVersion });
   return runHook([bin], pluginCopy(t, pluginVersion));
 }
-
-test("hooks.json starts check-argent.mjs with node on every SessionStart", () => {
-  const config = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "hooks.json"), "utf8"));
-  const groups = config.hooks.SessionStart;
-  assert.equal(groups.length, 1);
-  // No matcher: the note has to come back after /clear and compaction too.
-  assert.equal(groups[0].matcher, undefined);
-  assert.deepEqual(groups[0].hooks, [
-    {
-      type: "command",
-      command: "node",
-      args: ["${CLAUDE_PLUGIN_ROOT}/hooks/check-argent.mjs"],
-    },
-  ]);
-  assert.ok(existsSync(HOOK_SCRIPT), `${HOOK_SCRIPT} is missing`);
-});
 
 test("prints nothing when argent on PATH is at the plugin's version", (t) => {
   const bin = tempDir(t);

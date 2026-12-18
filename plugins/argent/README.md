@@ -22,6 +22,8 @@ Then add the plugin from Anthropic's plugin directory, or with this command in C
 
 Once it's installed, ask _"What can Argent do?"_ to list every tool.
 
+The plugin doesn't check your Argent install. If Argent's tools don't appear, check that the `argent` command is on your PATH, then select **Reconnect** for `plugin:argent:argent` in `/mcp`, or restart Claude Code. The skills come from the Argent release with the plugin's version number, so update the two together: Argent with `argent update`, and the plugin from the **Installed** tab of `/plugin`.
+
 If you already set Argent up for Claude Code with `argent init`, you don't need this plugin: it adds the same MCP server and a second copy of the skills.
 
 ## Tool approvals in Claude Code
@@ -34,8 +36,7 @@ Claude Code asks before each Argent tool runs. To let them run without asking, a
 
 ## What the plugin runs
 
-- **Argent's MCP server**, by starting the `argent mcp` command you installed.
-- **A check at the start of each session** (`hooks/check-argent.mjs`, run with Node.js). It looks for `argent` on your PATH and runs `argent --version`. If Argent is missing, it tells the agent, so that it can offer to install it when you ask for something that needs Argent. If Argent's version differs from the plugin's, the agent offers to update Argent or the plugin the first time it uses Argent in the session. The check sends nothing anywhere.
+In Claude Code the plugin runs one thing: **Argent's MCP server**, by starting the `argent mcp` command you installed. It has no hooks. In Cursor it also runs a check at the start of each session: see [Cursor](#cursor).
 
 ## Cursor
 
@@ -43,7 +44,7 @@ In Cursor the plugin starts Argent with `npx`, at the plugin's own version, so s
 
 To install the plugin, follow the [Cursor steps](https://github.com/software-mansion/argent-plugins#cursor) in the repository's README.
 
-The check at the start of each session also differs. It looks for `npx` and `argent` on your PATH. If `npx` is missing, it tells the agent that Argent's server couldn't start. If `argent` is missing, or isn't the plugin's version, it tells the agent to run the `argent` commands from the skills through `npx` instead.
+In Cursor the plugin also runs a check at the start of each session (`hooks/check-argent.mjs`, run with Node.js). It looks for `npx` and `argent` on your PATH and runs `argent --version`. If `npx` is missing, it tells the agent that Argent's server couldn't start. If `argent` is missing, or isn't the plugin's version, it tells the agent to run the `argent` commands from the skills through `npx` instead. The check sends nothing anywhere.
 
 ## Privacy
 

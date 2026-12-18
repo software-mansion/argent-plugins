@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Session-start hook of the Argent plugin, wired up in hooks.json for Claude Code
-// and in cursor.json for Cursor, which passes `cursor` as the first argument.
+// Session-start hook of the Argent plugin. For now only Cursor runs it, from
+// cursor.json, which passes `cursor` as the first argument.
 //
 // In Claude Code, installing the plugin doesn't install Argent. The plugin starts
 // its MCP server as `argent mcp` and the skills run `argent` commands, so both
