@@ -1,10 +1,6 @@
-# Argent plugin for Anthropic's plugin directory
+# Argent plugin for Claude Code
 
-This branch holds the version of the [Argent](https://argent.swmansion.com) plugin that is submitted to Anthropic's plugin directory. The plugin is the [`plugins/argent/`](plugins/argent) folder, and its [README](plugins/argent/README.md) has the setup steps.
-
-This version has Argent's skills only. It doesn't start Argent's MCP server and has no hooks, because the directory accepts those only from Verified organizations, which Software Mansion isn't yet. Users install Argent and add its server to Claude Code themselves.
-
-The full plugin for Claude Code, Codex and Cursor is on the [`main`](https://github.com/software-mansion/argent-plugins/tree/main) branch, with its tests and scripts. Once the organization is Verified, the directory follows `main` and this branch goes away.
+This version doesn't start Argent's MCP server and has no hooks. Users install Argent and add its server to Claude Code themselves.
 
 ## Contributing
 
