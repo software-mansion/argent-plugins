@@ -2,7 +2,7 @@
   "name": "argent",
   "displayName": "Argent",
   "version": "0.39.0",
-  "description": "Argent's skills for Claude Code: workflows to control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps.",
+  "description": "Argent is a local MCP server, CLI and agent skills that let AI coding agents drive, test, debug and profile apps on iOS simulators, Android emulators and devices, TVs (Apple TV, Android TV, Fire TV) and Electron/Chromium desktop apps.",
   "author": {
     "name": "Software Mansion",
     "url": "https://swmansion.com"
