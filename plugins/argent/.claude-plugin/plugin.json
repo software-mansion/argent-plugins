@@ -2,7 +2,7 @@
   "name": "argent",
   "displayName": "Argent",
   "version": "0.39.0",
-  "description": "Control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps from Claude Code",
+  "description": "Argent's skills for Claude Code: workflows to control, debug and profile iOS simulators, Android emulators, TVs, Mac and Electron apps.",
   "author": {
     "name": "Software Mansion",
     "url": "https://swmansion.com"
